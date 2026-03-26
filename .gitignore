@@ -1,0 +1,43 @@
+# Build results
+bin/
+obj/
+out/
+
+# Rider / JetBrains
+.idea/
+*.sln.iml
+
+# User-specific files
+*.user
+*.rsuser
+*.suo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# NuGet
+*.nupkg
+packages/
+!**/packages/build/
+
+# Publish output
+publish/
+
+# Temporary / cache
+*.cache
+*.tmp
+*.temp
+
+# Test results
+TestResults/
+
+# Local app settings
+appsettings.Local.json
+appsettings.*.local.json
+
+# ML model artifacts
+*.zip
