@@ -1,8 +1,8 @@
 namespace SentimentApi.Models;
 
-public class ReviewAnalysisItem
+public class AnalyzedReview
 {
     public string Text { get; set; } = "";
-    public bool IsPositive { get; set; }
+    public SentimentLabel Sentiment { get; set; }
     public float Probability { get; set; }
 }

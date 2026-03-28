@@ -1,0 +1,8 @@
+namespace SentimentApi.Models;
+
+public class ProductAspectSummary
+{
+    public List<string> Pros { get; set; } = new();
+    public List<string> Cons { get; set; } = new();
+    public List<string> Controversial { get; set; } = new();
+}

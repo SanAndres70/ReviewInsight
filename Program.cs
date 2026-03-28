@@ -1,13 +1,22 @@
+using System.Text.Json.Serialization;
 using SentimentApi.Models;
 using SentimentApi.Services;
+using SentimentApi.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<SentimentModelService>();
-builder.Services.AddSingleton<ProductReviewAnalyzer>();
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+builder.Services.AddSingleton<IReviewSourceService, JsonReviewSourceService>();
+builder.Services.AddSingleton<IReviewSentimentService, MlNetReviewSentimentService>();
+builder.Services.AddSingleton<IAspectExtractionService, RuleBasedAspectExtractionService>();
+builder.Services.AddSingleton<IProductAnalysisService, ProductAnalysisService>();
 
 var app = builder.Build();
 
@@ -17,53 +26,42 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.MapGet("/", () => "Sentiment API is running");
+app.MapGet("/", () => "ReviewInsight API is running");
 
-app.MapGet("/api/model/info", (SentimentModelService modelService) =>
+app.MapPost("/api/product/analyze-by-url", async (AnalyzeProductByUrlRequest request, IProductAnalysisService productAnalysisService) =>
 {
-    return Results.Ok(new
+    if (request is null || string.IsNullOrWhiteSpace(request.Url))
     {
-        message = "Модель инициализирована",
-        trainingItemsCount = modelService.TrainingItemsCount
-    });
+        return Results.BadRequest(new { message = "Необходимо передать ссылку на товар." });
+    }
+
+    try
+    {
+        var result = await productAnalysisService.AnalyzeByUrlAsync(request.Url.Trim());
+        return Results.Ok(result);
+    }
+    catch (KeyNotFoundException ex)
+    {
+        return Results.NotFound(new { message = ex.Message });
+    }
+    catch (Exception ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
 });
 
-app.MapPost("/api/products/analyze", (ProductReviewsFile input, ProductReviewAnalyzer analyzer) =>
+app.MapGet("/api/model/info", (IReviewSentimentService sentimentService) =>
 {
-    if (input is null)
+    if (sentimentService is MlNetReviewSentimentService mlService)
     {
-        return Results.BadRequest(new { message = "Тело запроса пустое" });
+        return Results.Ok(new
+        {
+            message = "Модель инициализирована",
+            trainingItemsCount = mlService.TrainingItemsCount
+        });
     }
 
-    if (string.IsNullOrWhiteSpace(input.ProductName))
-    {
-        return Results.BadRequest(new { message = "Не указано название товара" });
-    }
-
-    if (input.Reviews is null || input.Reviews.Count == 0)
-    {
-        return Results.BadRequest(new { message = "Список отзывов пуст" });
-    }
-
-    var cleanedReviews = input.Reviews
-        .Where(r => !string.IsNullOrWhiteSpace(r))
-        .Select(r => r.Trim())
-        .ToList();
-
-    if (cleanedReviews.Count == 0)
-    {
-        return Results.BadRequest(new { message = "Все отзывы пустые" });
-    }
-
-    var normalizedInput = new ProductReviewsFile
-    {
-        ProductName = input.ProductName.Trim(),
-        Reviews = cleanedReviews
-    };
-
-    var result = analyzer.Analyze(normalizedInput);
-
-    return Results.Ok(result);
+    return Results.Ok(new { message = "Сервис sentiment analysis зарегистрирован" });
 });
 
 app.Run();
