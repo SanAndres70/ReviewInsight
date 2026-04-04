@@ -1,4 +1,4 @@
-using SentimentApi.Models;
+using SentimentApi.Models.DTO;
 
 namespace SentimentApi.Services.Interfaces;
 

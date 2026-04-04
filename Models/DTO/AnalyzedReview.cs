@@ -1,4 +1,6 @@
-namespace SentimentApi.Models;
+using SentimentApi.Models.ML;
+
+namespace SentimentApi.Models.DTO;
 
 public class AnalyzedReview
 {

@@ -1,5 +1,4 @@
-namespace SentimentApi.Models;
-
+namespace SentimentApi.Models.DTO;
 public class ProductAnalysisResult
 {
     public string ProductName { get; set; } = "";

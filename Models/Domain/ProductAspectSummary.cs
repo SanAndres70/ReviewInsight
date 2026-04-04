@@ -1,4 +1,4 @@
-namespace SentimentApi.Models;
+namespace SentimentApi.Models.Domain;
 
 public class ProductAspectSummary
 {

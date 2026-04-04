@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.ML;
-using SentimentApi.Models;
+using SentimentApi.Models.DTO;
+using SentimentApi.Models.ML;
 using SentimentApi.Services.Interfaces;
 
 namespace SentimentApi.Services;

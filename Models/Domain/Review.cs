@@ -1,5 +1,4 @@
-namespace SentimentApi.Models;
-
+namespace SentimentApi.Models.Domain;
 public class Review
 {
     public string Text { get; set; } = "";

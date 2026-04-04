@@ -1,5 +1,5 @@
 using System.Text.Json;
-using SentimentApi.Models;
+using SentimentApi.Models.Domain;
 using SentimentApi.Services.Interfaces;
 
 namespace SentimentApi.Services;

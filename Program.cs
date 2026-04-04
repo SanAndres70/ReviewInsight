@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
-using SentimentApi.Models;
+using SentimentApi.Models.Domain;
+using SentimentApi.Models.DTO;
+using SentimentApi.Models.ML;
 using SentimentApi.Services;
 using SentimentApi.Services.Interfaces;
 

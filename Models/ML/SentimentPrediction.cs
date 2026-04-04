@@ -1,7 +1,6 @@
 using Microsoft.ML.Data;
 
-namespace SentimentApi.Models;
-
+namespace SentimentApi.Models.ML;
 public class SentimentPrediction
 {
     [ColumnName("PredictedLabel")]

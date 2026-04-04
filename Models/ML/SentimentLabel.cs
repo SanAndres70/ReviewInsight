@@ -1,5 +1,4 @@
-namespace SentimentApi.Models;
-
+namespace SentimentApi.Models.ML;
 public enum SentimentLabel
 {
     Positive,
