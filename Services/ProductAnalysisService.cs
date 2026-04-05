@@ -1,3 +1,4 @@
+using SentimentApi.Mappers;
 using SentimentApi.Models.Domain;
 using SentimentApi.Models.DTO;
 using SentimentApi.Models.ML;
@@ -26,7 +27,12 @@ public class ProductAnalysisService : IProductAnalysisService
         var productReviewSet = await _reviewSourceService.GetReviewsByUrlAsync(url);
 
         var analyzedReviews = productReviewSet.Reviews
-            .Select(r => _reviewSentimentService.Analyze(r.Text))
+            .Select(r =>
+            {
+                var prediction = _reviewSentimentService.Analyze(r.Text);
+
+                return ReviewMapper.ToDto(r, prediction.Sentiment);
+            })
             .ToList();
 
         var positiveCount = analyzedReviews.Count(r => r.Sentiment == SentimentLabel.Positive);

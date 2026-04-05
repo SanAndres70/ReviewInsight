@@ -6,14 +6,12 @@ namespace SentimentApi.Mappers;
 
 public static class ReviewMapper
 {
-    public static AnalyzedReview ToDto(Review review, string sentiment)
+    public static AnalyzedReview ToDto(Review review, SentimentLabel sentiment)
     {
         return new AnalyzedReview
         {
             Text = review.Text,
-            Sentiment = sentiment == "Positive"
-            ? SentimentLabel.Positive
-            : SentimentLabel.Negative
+            Sentiment = sentiment
         };
     }
 }
