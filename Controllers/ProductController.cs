@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using SentimentApi.Services.Interfaces;
 using SentimentApi.Models.DTO;
+using SentimentApi.Services.Interfaces;
 
 namespace SentimentApi.Controllers;
 
@@ -16,10 +16,30 @@ public class ProductController : ControllerBase
     }
 
     [HttpPost("analyze-by-url")]
-    public async Task<IActionResult> Analyze(
+    [ProducesResponseType(typeof(ProductAnalysisResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<ProductAnalysisResult>> Analyze(
         [FromBody] AnalyzeProductByUrlRequest request)
     {
-        var result = await _service.AnalyzeByUrlAsync(request.Url);
+        if (request is null || string.IsNullOrWhiteSpace(request.Url))
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Некорректный запрос",
+                Detail = "Поле Url обязательно.",
+                Status = StatusCodes.Status400BadRequest
+            });
+
+        if (!Uri.TryCreate(request.Url, UriKind.Absolute, out _))
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Некорректный запрос",
+                Detail = "Поле Url должно содержать корректную абсолютную ссылку.",
+                Status = StatusCodes.Status400BadRequest
+            });
+
+        var result = await _service.AnalyzeByUrlAsync(request.Url.Trim());
         return Ok(result);
     }
 }
