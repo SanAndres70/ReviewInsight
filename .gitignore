@@ -1,11 +1,14 @@
 # Build results
-bin/
-obj/
+**/bin/
+**/obj/
 out/
+publish/
 
 # Rider / JetBrains
 .idea/
 *.sln.iml
+*.DotSettings.user
+Folder.DotSettings.user
 
 # User-specific files
 *.user
@@ -24,9 +27,6 @@ Thumbs.db
 packages/
 !**/packages/build/
 
-# Publish output
-publish/
-
 # Temporary / cache
 *.cache
 *.tmp
@@ -39,5 +39,5 @@ TestResults/
 appsettings.Local.json
 appsettings.*.local.json
 
-# ML model artifacts
-*.zip
+# ML model artifact
+SentimentApi/Data/model.zip

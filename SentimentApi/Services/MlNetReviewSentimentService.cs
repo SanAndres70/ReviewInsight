@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.ML;
 using SentimentApi.Models.Domain;
 using SentimentApi.Models.ML;
@@ -8,49 +7,40 @@ namespace SentimentApi.Services;
 
 public class MlNetReviewSentimentService : IReviewSentimentService
 {
-    private readonly PredictionEngine<ReviewData, SentimentPrediction> _predictionEngine;
-    public int TrainingItemsCount { get; }
+    private readonly MLContext _mlContext;
+    private readonly ITransformer _model;
 
     public MlNetReviewSentimentService()
     {
-        var trainingFilePath = Path.Combine(AppContext.BaseDirectory, "Data", "training-data.json");
+        var modelPath = Path.Combine(AppContext.BaseDirectory, "Data", "model.zip");
 
-        if (!File.Exists(trainingFilePath))
-            throw new FileNotFoundException("Файл training-data.json не найден.", trainingFilePath);
-
-        var json = File.ReadAllText(trainingFilePath);
-
-        var trainingData = JsonSerializer.Deserialize<List<ReviewData>>(json, new JsonSerializerOptions
+        if (!File.Exists(modelPath))
         {
-            PropertyNameCaseInsensitive = true
-        });
+            throw new FileNotFoundException(
+                "Файл model.zip не найден. Сначала запустите SentimentModelTrainer.",
+                modelPath);
+        }
 
-        if (trainingData is null || trainingData.Count == 0)
-            throw new InvalidOperationException("Обучающие данные пусты.");
+        _mlContext = new MLContext(seed: 1);
 
-        TrainingItemsCount = trainingData.Count;
-
-        var mlContext = new MLContext(seed: 1);
-        var dataView = mlContext.Data.LoadFromEnumerable(trainingData);
-
-        var pipeline = mlContext.Transforms.Text.FeaturizeText(
-                outputColumnName: "Features",
-                inputColumnName: nameof(ReviewData.Text))
-            .Append(mlContext.BinaryClassification.Trainers.SdcaLogisticRegression(
-                labelColumnName: nameof(ReviewData.Sentiment),
-                featureColumnName: "Features"));
-
-        var model = pipeline.Fit(dataView);
-
-        _predictionEngine = mlContext.Model.CreatePredictionEngine<ReviewData, SentimentPrediction>(model);
+        using var stream = File.OpenRead(modelPath);
+        _model = _mlContext.Model.Load(stream, out _);
     }
 
     public ReviewAnalysis Analyze(string reviewText)
     {
         if (string.IsNullOrWhiteSpace(reviewText))
+        {
             throw new ArgumentException("Текст отзыва пуст.");
+        }
 
-        var prediction = _predictionEngine.Predict(new ReviewData { Text = reviewText });
+        var predictionEngine =
+            _mlContext.Model.CreatePredictionEngine<ReviewData, SentimentPrediction>(_model);
+
+        var prediction = predictionEngine.Predict(new ReviewData
+        {
+            Text = reviewText
+        });
 
         SentimentLabel label;
 
