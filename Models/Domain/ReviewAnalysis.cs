@@ -1,8 +1,8 @@
 using SentimentApi.Models.ML;
 
-namespace SentimentApi.Models.DTO;
+namespace SentimentApi.Models.Domain;
 
-public class AnalyzedReview
+public class ReviewAnalysis
 {
     public string Text { get; set; } = "";
     public SentimentLabel Sentiment { get; set; }

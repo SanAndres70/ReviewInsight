@@ -1,5 +1,4 @@
 using SentimentApi.Models.Domain;
-using SentimentApi.Models.DTO;
 using SentimentApi.Models.ML;
 using SentimentApi.Services.Interfaces;
 
@@ -21,7 +20,7 @@ public class RuleBasedAspectExtractionService : IAspectExtractionService
         "скорость"
     ];
 
-    public ProductAspectSummary Extract(IEnumerable<AnalyzedReview> reviews)
+    public ProductAspectSummary Extract(IEnumerable<ReviewAnalysis> reviews)
     {
         var positiveMentions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var negativeMentions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

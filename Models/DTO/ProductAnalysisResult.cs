@@ -1,4 +1,5 @@
 namespace SentimentApi.Models.DTO;
+
 public class ProductAnalysisResult
 {
     public string ProductName { get; set; } = "";
@@ -12,5 +13,5 @@ public class ProductAnalysisResult
     public List<string> Cons { get; set; } = new();
     public List<string> Controversial { get; set; } = new();
     public string Summary { get; set; } = "";
-    public List<AnalyzedReview> Reviews { get; set; } = new();
+    public List<AnalyzedReviewDto> Reviews { get; set; } = new();
 }

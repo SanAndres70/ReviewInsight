@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using SentimentApi.Mappers;
 using SentimentApi.Models.DTO;
 using SentimentApi.Services.Interfaces;
 
@@ -24,22 +25,29 @@ public class ProductController : ControllerBase
         [FromBody] AnalyzeProductByUrlRequest request)
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Url))
+        {
             return BadRequest(new ProblemDetails
             {
                 Title = "Некорректный запрос",
                 Detail = "Поле Url обязательно.",
                 Status = StatusCodes.Status400BadRequest
             });
+        }
 
         if (!Uri.TryCreate(request.Url, UriKind.Absolute, out _))
+        {
             return BadRequest(new ProblemDetails
             {
                 Title = "Некорректный запрос",
                 Detail = "Поле Url должно содержать корректную абсолютную ссылку.",
                 Status = StatusCodes.Status400BadRequest
             });
+        }
 
-        var result = await _service.AnalyzeByUrlAsync(request.Url.Trim());
-        return Ok(result);
+        var domainRequest = ProductAnalysisMapper.ToDomain(request);
+        var domainResult = await _service.AnalyzeByUrlAsync(domainRequest);
+        var response = ProductAnalysisMapper.ToDto(domainResult);
+
+        return Ok(response);
     }
 }

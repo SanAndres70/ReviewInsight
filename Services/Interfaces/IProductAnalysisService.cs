@@ -1,8 +1,8 @@
-using SentimentApi.Models.DTO;
+using SentimentApi.Models.Domain;
 
 namespace SentimentApi.Services.Interfaces;
 
 public interface IProductAnalysisService
 {
-    Task<ProductAnalysisResult> AnalyzeByUrlAsync(string url);
+    Task<ProductAnalysisReport> AnalyzeByUrlAsync(ProductAnalysisRequest request);
 }

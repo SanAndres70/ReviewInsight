@@ -1,6 +1,4 @@
-using SentimentApi.Mappers;
 using SentimentApi.Models.Domain;
-using SentimentApi.Models.DTO;
 using SentimentApi.Models.ML;
 using SentimentApi.Services.Interfaces;
 
@@ -22,17 +20,15 @@ public class ProductAnalysisService : IProductAnalysisService
         _aspectExtractionService = aspectExtractionService;
     }
 
-    public async Task<ProductAnalysisResult> AnalyzeByUrlAsync(string url)
+    public async Task<ProductAnalysisReport> AnalyzeByUrlAsync(ProductAnalysisRequest request)
     {
-        var productReviewSet = await _reviewSourceService.GetReviewsByUrlAsync(url);
+        if (request is null || string.IsNullOrWhiteSpace(request.Url))
+            throw new ArgumentException("URL товара не указан.");
+
+        var productReviewSet = await _reviewSourceService.GetReviewsByUrlAsync(request.Url);
 
         var analyzedReviews = productReviewSet.Reviews
-            .Select(r =>
-            {
-                var prediction = _reviewSentimentService.Analyze(r.Text);
-
-                return ReviewMapper.ToDto(r, prediction.Sentiment);
-            })
+            .Select(r => _reviewSentimentService.Analyze(r.Text))
             .ToList();
 
         var positiveCount = analyzedReviews.Count(r => r.Sentiment == SentimentLabel.Positive);
@@ -47,7 +43,7 @@ public class ProductAnalysisService : IProductAnalysisService
 
         var aspects = _aspectExtractionService.Extract(analyzedReviews);
 
-        return new ProductAnalysisResult
+        return new ProductAnalysisReport
         {
             ProductName = productReviewSet.ProductName,
             Url = productReviewSet.Url,
@@ -56,9 +52,7 @@ public class ProductAnalysisService : IProductAnalysisService
             NegativeCount = negativeCount,
             UncertainCount = uncertainCount,
             SentimentScore = sentimentScore,
-            Pros = aspects.Pros,
-            Cons = aspects.Cons,
-            Controversial = aspects.Controversial,
+            AspectSummary = aspects,
             Summary = BuildSummary(productReviewSet.ProductName, positiveCount, negativeCount, uncertainCount, aspects),
             Reviews = analyzedReviews
         };
@@ -89,6 +83,6 @@ public class ProductAnalysisService : IProductAnalysisService
             ? $"Спорные характеристики: {string.Join(", ", aspects.Controversial)}."
             : "Спорные характеристики не выявлены.";
 
-        return $"{productName} {tone}. Положительных отзывов: {positiveCount}, отрицательных: {negativeCount}, неопределённых: {uncertainCount}. {prosText} {consText} {controversialText}";
+        return $"{productName} {tone}. Положительных отзывов: {positiveCount}, отрицательных: {negativeCount}, неопределённых: {uncertainCount}. {prosText} {consText} {controversialText}";
     }
 }

@@ -19,14 +19,14 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера")
         };
 
-        httpContext.Response.StatusCode = statusCode;
-
         var problem = new ProblemDetails
         {
             Title = title,
             Detail = exception.Message,
             Status = statusCode
         };
+
+        httpContext.Response.StatusCode = statusCode;
 
         await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
         return true;

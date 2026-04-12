@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Microsoft.ML;
-using SentimentApi.Models.DTO;
+using SentimentApi.Models.Domain;
 using SentimentApi.Models.ML;
 using SentimentApi.Services.Interfaces;
 
@@ -45,7 +45,7 @@ public class MlNetReviewSentimentService : IReviewSentimentService
         _predictionEngine = mlContext.Model.CreatePredictionEngine<ReviewData, SentimentPrediction>(model);
     }
 
-    public AnalyzedReview Analyze(string reviewText)
+    public ReviewAnalysis Analyze(string reviewText)
     {
         if (string.IsNullOrWhiteSpace(reviewText))
             throw new ArgumentException("Текст отзыва пуст.");
@@ -61,7 +61,7 @@ public class MlNetReviewSentimentService : IReviewSentimentService
         else
             label = SentimentLabel.Uncertain;
 
-        return new AnalyzedReview
+        return new ReviewAnalysis
         {
             Text = reviewText,
             Sentiment = label,

@@ -1,17 +1,27 @@
 using SentimentApi.Models.Domain;
 using SentimentApi.Models.DTO;
-using SentimentApi.Models.ML;
 
 namespace SentimentApi.Mappers;
 
 public static class ReviewMapper
 {
-    public static AnalyzedReview ToDto(Review review, SentimentLabel sentiment)
+    public static AnalyzedReviewDto ToDto(ReviewAnalysis review)
     {
-        return new AnalyzedReview
+        return new AnalyzedReviewDto
         {
             Text = review.Text,
-            Sentiment = sentiment
+            Sentiment = review.Sentiment,
+            Probability = review.Probability
+        };
+    }
+
+    public static ReviewAnalysis ToDomain(AnalyzedReviewDto dto)
+    {
+        return new ReviewAnalysis
+        {
+            Text = dto.Text,
+            Sentiment = dto.Sentiment,
+            Probability = dto.Probability
         };
     }
 }

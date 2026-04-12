@@ -34,10 +34,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
-
-app.MapGet("/", () => Results.Ok(new
-{
-    message = "ReviewInsight API is running"
-}));
+app.MapGet("/", () => "ReviewInsight API is running");
 
 app.Run();

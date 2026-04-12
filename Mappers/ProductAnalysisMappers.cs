@@ -1,0 +1,64 @@
+using SentimentApi.Models.Domain;
+using SentimentApi.Models.DTO;
+
+namespace SentimentApi.Mappers;
+
+public static class ProductAnalysisMapper
+{
+    public static ProductAnalysisRequest ToDomain(AnalyzeProductByUrlRequest dto)
+    {
+        return new ProductAnalysisRequest
+        {
+            Url = dto.Url
+        };
+    }
+
+    public static AnalyzeProductByUrlRequest ToDto(ProductAnalysisRequest domain)
+    {
+        return new AnalyzeProductByUrlRequest
+        {
+            Url = domain.Url
+        };
+    }
+
+    public static ProductAnalysisResult ToDto(ProductAnalysisReport domain)
+    {
+        return new ProductAnalysisResult
+        {
+            ProductName = domain.ProductName,
+            Url = domain.Url,
+            TotalReviews = domain.TotalReviews,
+            PositiveCount = domain.PositiveCount,
+            NegativeCount = domain.NegativeCount,
+            UncertainCount = domain.UncertainCount,
+            SentimentScore = domain.SentimentScore,
+            Pros = domain.AspectSummary.Pros,
+            Cons = domain.AspectSummary.Cons,
+            Controversial = domain.AspectSummary.Controversial,
+            Summary = domain.Summary,
+            Reviews = domain.Reviews.Select(ReviewMapper.ToDto).ToList()
+        };
+    }
+
+    public static ProductAnalysisReport ToDomain(ProductAnalysisResult dto)
+    {
+        return new ProductAnalysisReport
+        {
+            ProductName = dto.ProductName,
+            Url = dto.Url,
+            TotalReviews = dto.TotalReviews,
+            PositiveCount = dto.PositiveCount,
+            NegativeCount = dto.NegativeCount,
+            UncertainCount = dto.UncertainCount,
+            SentimentScore = dto.SentimentScore,
+            Summary = dto.Summary,
+            AspectSummary = new ProductAspectSummary
+            {
+                Pros = dto.Pros,
+                Cons = dto.Cons,
+                Controversial = dto.Controversial
+            },
+            Reviews = dto.Reviews.Select(ReviewMapper.ToDomain).ToList()
+        };
+    }
+}
