@@ -36,4 +36,6 @@ if (app.Environment.IsDevelopment())
 app.MapControllers();
 app.MapGet("/", () => "ReviewInsight API is running");
 
+app.Services.GetRequiredService<IReviewSentimentService>();
+
 app.Run();

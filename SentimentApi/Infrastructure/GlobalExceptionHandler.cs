@@ -10,11 +10,24 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
+        var fileName = exception is FileNotFoundException fileException
+            ? Path.GetFileName(fileException.FileName)
+            : null;
+
         var (statusCode, title) = exception switch
         {
             ArgumentException => (StatusCodes.Status400BadRequest, "Некорректный запрос"),
             KeyNotFoundException => (StatusCodes.Status404NotFound, "Данные не найдены"),
-            FileNotFoundException => (StatusCodes.Status500InternalServerError, "Файл данных не найден"),
+
+            FileNotFoundException when string.Equals(fileName, "model.zip", StringComparison.OrdinalIgnoreCase)
+                => (StatusCodes.Status500InternalServerError, "Файл модели не найден"),
+
+            FileNotFoundException when string.Equals(fileName, "sample-url-map.json", StringComparison.OrdinalIgnoreCase)
+                => (StatusCodes.Status500InternalServerError, "Файл данных отзывов не найден"),
+
+            FileNotFoundException
+                => (StatusCodes.Status500InternalServerError, "Файл данных не найден"),
+
             InvalidOperationException => (StatusCodes.Status500InternalServerError, "Ошибка обработки данных"),
             _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера")
         };
