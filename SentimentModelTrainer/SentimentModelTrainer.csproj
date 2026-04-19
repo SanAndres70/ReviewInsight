@@ -9,6 +9,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.ML" Version="4.0.2" />
+        <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.19.2" />
     </ItemGroup>
 
 </Project>

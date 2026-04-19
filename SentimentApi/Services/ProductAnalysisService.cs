@@ -65,24 +65,149 @@ public class ProductAnalysisService : IProductAnalysisService
         int uncertainCount,
         ProductAspectSummary aspects)
     {
+        var usedAspects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         var tone = positiveCount > negativeCount
             ? "в целом воспринимается положительно"
             : positiveCount < negativeCount
                 ? "в целом воспринимается скорее отрицательно"
                 : "получает смешанные оценки";
 
-        var prosText = aspects.Pros.Count > 0
-            ? $"К основным плюсам относят: {string.Join(", ", aspects.Pros)}."
+        var prosHighlights = TakeUnused(aspects.Pros, usedAspects);
+        var prosText = prosHighlights.Count > 0
+            ? $"К основным плюсам относят: {string.Join(", ", prosHighlights)}."
             : "Явно выраженные плюсы пока не выделены.";
 
-        var consText = aspects.Cons.Count > 0
-            ? $"К основным минусам относят: {string.Join(", ", aspects.Cons)}."
-            : "Явно выраженные минусы пока не выделены.";
+        var negativeInsights = aspects.Insights
+            .Where(insight => insight.NegativeMentions > 0)
+            .OrderByDescending(insight => insight.NegativeMentions)
+            .ThenByDescending(insight => insight.NegativeShare)
+            .ToList();
 
-        var controversialText = aspects.Controversial.Count > 0
-            ? $"Спорные характеристики: {string.Join(", ", aspects.Controversial)}."
-            : "Спорные характеристики не выявлены.";
+        var consHighlights = TakeUnused(aspects.Cons, usedAspects);
+        var concernInsights = consHighlights.Count == 0
+            ? TakeUnusedInsights(negativeInsights, usedAspects, 3)
+            : [];
 
-        return $"{productName} {tone}. Положительных отзывов: {positiveCount}, отрицательных: {negativeCount}, неопределённых: {uncertainCount}. {prosText} {consText} {controversialText}";
+        var consText = consHighlights.Count > 0
+            ? $"К основным минусам относят: {string.Join(", ", consHighlights)}."
+            : concernInsights.Count > 0
+                ? $"Среди замечаний чаще всего упоминают: {string.Join("; ", concernInsights.Select(FormatNegativeInsight))}."
+                : "Явно выраженные минусы пока не выделены.";
+
+        var controversialHighlights = TakeUnused(aspects.Controversial, usedAspects);
+        var controversialText = controversialHighlights.Count > 0
+            ? $"Спорные характеристики: {string.Join(", ", controversialHighlights)}."
+            : string.Empty;
+
+        var aspectBalanceText = BuildAspectBalanceText(aspects, usedAspects);
+
+        var summaryParts = new List<string>
+        {
+            $"{productName} {tone}.",
+            $"Положительных отзывов: {positiveCount}, отрицательных: {negativeCount}, неопределённых: {uncertainCount}.",
+            prosText,
+            consText
+        };
+
+        if (!string.IsNullOrWhiteSpace(controversialText))
+            summaryParts.Add(controversialText);
+
+        if (!string.IsNullOrWhiteSpace(aspectBalanceText))
+            summaryParts.Add(aspectBalanceText);
+
+        return string.Join(" ", summaryParts);
+    }
+
+    private static string BuildAspectBalanceText(ProductAspectSummary aspects, HashSet<string> usedAspects)
+    {
+        var topInsights = aspects.Insights
+            .Where(insight => !usedAspects.Contains(insight.Aspect))
+            .Take(2)
+            .Select(insight =>
+            {
+                var aspectLabel = char.ToUpper(insight.Aspect[0]) + insight.Aspect[1..];
+                usedAspects.Add(insight.Aspect);
+
+                return insight.DominantSentiment switch
+                {
+                    "Positive" =>
+                        $"{aspectLabel}: {insight.PositiveShare}% положительных упоминаний против {insight.NegativeShare}% отрицательных",
+                    "Negative" =>
+                        $"{aspectLabel}: {insight.NegativeShare}% отрицательных упоминаний против {insight.PositiveShare}% положительных",
+                    _ =>
+                        $"{aspectLabel}: мнения разделились почти поровну ({insight.PositiveShare}% / {insight.NegativeShare}%)"
+                };
+            });
+
+        var topInsightList = topInsights.ToList();
+        if (topInsightList.Count == 0)
+            return string.Empty;
+
+        return $"Баланс по ключевым характеристикам: {string.Join("; ", topInsightList)}.";
+    }
+
+    private static List<string> TakeUnused(IEnumerable<string> aspects, HashSet<string> usedAspects)
+    {
+        var result = aspects
+            .Where(aspect => usedAspects.Add(aspect))
+            .ToList();
+
+        return result;
+    }
+
+    private static List<ProductAspectInsight> TakeUnusedInsights(
+        IEnumerable<ProductAspectInsight> insights,
+        HashSet<string> usedAspects,
+        int take)
+    {
+        var result = new List<ProductAspectInsight>();
+
+        foreach (var insight in insights)
+        {
+            if (!usedAspects.Add(insight.Aspect))
+                continue;
+
+            result.Add(insight);
+
+            if (result.Count >= take)
+                break;
+        }
+
+        return result;
+    }
+
+    private static string FormatNegativeInsight(ProductAspectInsight insight)
+    {
+        var example = insight.NegativeExamples.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(example))
+            return insight.Aspect;
+
+        return $"{insight.Aspect} ({TrimExample(example)})";
+    }
+
+    private static string TrimExample(string example)
+    {
+        var trimmed = example.Trim();
+
+        if (trimmed.StartsWith("... ", StringComparison.Ordinal))
+            trimmed = trimmed[4..];
+
+        if (trimmed.EndsWith(" ...", StringComparison.Ordinal))
+            trimmed = trimmed[..^4];
+
+        trimmed = trimmed.Trim(' ', '.', ',', ';', ':', '(', ')');
+
+        const int maxLength = 90;
+        if (trimmed.Length <= maxLength)
+            return trimmed;
+
+        var shortened = trimmed[..maxLength];
+        var lastWhitespace = shortened.LastIndexOf(' ');
+
+        if (lastWhitespace > 0)
+            shortened = shortened[..lastWhitespace];
+
+        return shortened.Trim() + " ...";
     }
 }

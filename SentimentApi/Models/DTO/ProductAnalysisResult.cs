@@ -12,6 +12,7 @@ public class ProductAnalysisResult
     public List<string> Pros { get; set; } = new();
     public List<string> Cons { get; set; } = new();
     public List<string> Controversial { get; set; } = new();
+    public List<ProductAspectInsightDto> AspectInsights { get; set; } = new();
     public string Summary { get; set; } = "";
     public List<AnalyzedReviewDto> Reviews { get; set; } = new();
 }

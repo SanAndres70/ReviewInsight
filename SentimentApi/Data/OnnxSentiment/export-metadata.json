@@ -1,0 +1,14 @@
+{
+  "modelId": "sismetanin/rubert-ru-sentiment-rureviews",
+  "maxSequenceLength": 128,
+  "labels": {
+    "0": "LABEL_0",
+    "1": "LABEL_1",
+    "2": "LABEL_2"
+  },
+  "inputNames": [
+    "input_ids",
+    "attention_mask",
+    "token_type_ids"
+  ]
+}

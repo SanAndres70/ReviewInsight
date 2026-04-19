@@ -44,9 +44,9 @@ public class MlNetReviewSentimentService : IReviewSentimentService
 
         SentimentLabel label;
 
-        if (prediction.Probability >= 0.8f)
+        if (prediction.Probability >= 0.7f)
             label = SentimentLabel.Positive;
-        else if (prediction.Probability <= 0.2f)
+        else if (prediction.Probability <= 0.3f)
             label = SentimentLabel.Negative;
         else
             label = SentimentLabel.Uncertain;

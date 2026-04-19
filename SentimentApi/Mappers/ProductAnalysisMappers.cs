@@ -35,6 +35,9 @@ public static class ProductAnalysisMapper
             Pros = domain.AspectSummary.Pros,
             Cons = domain.AspectSummary.Cons,
             Controversial = domain.AspectSummary.Controversial,
+            AspectInsights = domain.AspectSummary.Insights
+                .Select(ProductAspectInsightMapper.ToDto)
+                .ToList(),
             Summary = domain.Summary,
             Reviews = domain.Reviews.Select(ReviewMapper.ToDto).ToList()
         };
@@ -56,7 +59,10 @@ public static class ProductAnalysisMapper
             {
                 Pros = dto.Pros,
                 Cons = dto.Cons,
-                Controversial = dto.Controversial
+                Controversial = dto.Controversial,
+                Insights = dto.AspectInsights
+                    .Select(ProductAspectInsightMapper.ToDomain)
+                    .ToList()
             },
             Reviews = dto.Reviews.Select(ReviewMapper.ToDomain).ToList()
         };

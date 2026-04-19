@@ -1,7 +1,9 @@
 using System.Text.Json.Serialization;
 using SentimentApi.Infrastructure;
+using SentimentApi.Options;
 using SentimentApi.Services;
 using SentimentApi.Services.Interfaces;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,11 +19,29 @@ builder.Services
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.Configure<SentimentModelOptions>(
+    builder.Configuration.GetSection(SentimentModelOptions.SectionName));
 
-builder.Services.AddSingleton<IReviewSourceService, JsonReviewSourceService>();
-builder.Services.AddSingleton<IReviewSentimentService, MlNetReviewSentimentService>();
+// builder.Services.AddScoped<IReviewSourceService, DnsPlaywrightReviewSourceService>();
+builder.Services.AddScoped<IReviewSourceService, MvideoPlaywrightReviewSourceService>();
+
+builder.Services.AddSingleton<MlNetReviewSentimentService>();
+builder.Services.AddSingleton<OnnxReviewSentimentService>();
+builder.Services.AddSingleton<ITextTokenizer, RubertTokenizerService>();
+builder.Services.AddSingleton<IAspectDictionaryProvider, JsonAspectDictionaryProvider>();
+builder.Services.AddSingleton<IReviewSentimentService>(serviceProvider =>
+{
+    var options = serviceProvider
+        .GetRequiredService<Microsoft.Extensions.Options.IOptions<SentimentModelOptions>>()
+        .Value;
+
+    return string.Equals(options.Provider, "Onnx", StringComparison.OrdinalIgnoreCase)
+        ? serviceProvider.GetRequiredService<OnnxReviewSentimentService>()
+        : serviceProvider.GetRequiredService<MlNetReviewSentimentService>();
+});
 builder.Services.AddSingleton<IAspectExtractionService, RuleBasedAspectExtractionService>();
-builder.Services.AddSingleton<IProductAnalysisService, ProductAnalysisService>();
+
+builder.Services.AddScoped<IProductAnalysisService, ProductAnalysisService>();
 
 var app = builder.Build();
 
