@@ -28,6 +28,7 @@ public static class ProductAnalysisMapper
             ProductName = domain.ProductName,
             Url = domain.Url,
             TotalReviews = domain.TotalReviews,
+            ProcessedReviewsCount = domain.ProcessedReviewsCount,
             PositiveCount = domain.PositiveCount,
             NegativeCount = domain.NegativeCount,
             UncertainCount = domain.UncertainCount,
@@ -39,6 +40,7 @@ public static class ProductAnalysisMapper
                 .Select(ProductAspectInsightMapper.ToDto)
                 .ToList(),
             Summary = domain.Summary,
+            SummarySource = domain.SummarySource,
             Reviews = domain.Reviews.Select(ReviewMapper.ToDto).ToList()
         };
     }
@@ -50,11 +52,13 @@ public static class ProductAnalysisMapper
             ProductName = dto.ProductName,
             Url = dto.Url,
             TotalReviews = dto.TotalReviews,
+            ProcessedReviewsCount = dto.ProcessedReviewsCount,
             PositiveCount = dto.PositiveCount,
             NegativeCount = dto.NegativeCount,
             UncertainCount = dto.UncertainCount,
             SentimentScore = dto.SentimentScore,
             Summary = dto.Summary,
+            SummarySource = dto.SummarySource,
             AspectSummary = new ProductAspectSummary
             {
                 Pros = dto.Pros,

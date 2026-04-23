@@ -21,9 +21,13 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.Configure<SentimentModelOptions>(
     builder.Configuration.GetSection(SentimentModelOptions.SectionName));
+builder.Services.Configure<SummaryGenerationOptions>(
+    builder.Configuration.GetSection(SummaryGenerationOptions.SectionName));
 
 // builder.Services.AddScoped<IReviewSourceService, DnsPlaywrightReviewSourceService>();
-builder.Services.AddScoped<IReviewSourceService, MvideoPlaywrightReviewSourceService>();
+builder.Services.AddHttpClient<MvideoPlaywrightReviewSourceService>();
+builder.Services.AddScoped<IReviewSourceService>(serviceProvider =>
+    serviceProvider.GetRequiredService<MvideoPlaywrightReviewSourceService>());
 
 builder.Services.AddSingleton<MlNetReviewSentimentService>();
 builder.Services.AddSingleton<OnnxReviewSentimentService>();
@@ -40,6 +44,20 @@ builder.Services.AddSingleton<IReviewSentimentService>(serviceProvider =>
         : serviceProvider.GetRequiredService<MlNetReviewSentimentService>();
 });
 builder.Services.AddSingleton<IAspectExtractionService, RuleBasedAspectExtractionService>();
+builder.Services.AddSingleton<RuleBasedSummaryGenerationService>();
+builder.Services.AddHttpClient<OllamaSummaryGenerationService>();
+builder.Services.AddScoped<ISummaryGenerationService>(serviceProvider =>
+{
+    var options = serviceProvider
+        .GetRequiredService<Microsoft.Extensions.Options.IOptions<SummaryGenerationOptions>>()
+        .Value;
+
+    return string.Equals(options.Provider, "LocalLlm", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(options.Provider, "Ollama", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(options.Provider, "DeepSeek", StringComparison.OrdinalIgnoreCase)
+            ? serviceProvider.GetRequiredService<OllamaSummaryGenerationService>()
+            : serviceProvider.GetRequiredService<RuleBasedSummaryGenerationService>();
+});
 
 builder.Services.AddScoped<IProductAnalysisService, ProductAnalysisService>();
 

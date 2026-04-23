@@ -9,15 +9,18 @@ public class ProductAnalysisService : IProductAnalysisService
     private readonly IReviewSourceService _reviewSourceService;
     private readonly IReviewSentimentService _reviewSentimentService;
     private readonly IAspectExtractionService _aspectExtractionService;
+    private readonly ISummaryGenerationService _summaryGenerationService;
 
     public ProductAnalysisService(
         IReviewSourceService reviewSourceService,
         IReviewSentimentService reviewSentimentService,
-        IAspectExtractionService aspectExtractionService)
+        IAspectExtractionService aspectExtractionService,
+        ISummaryGenerationService summaryGenerationService)
     {
         _reviewSourceService = reviewSourceService;
         _reviewSentimentService = reviewSentimentService;
         _aspectExtractionService = aspectExtractionService;
+        _summaryGenerationService = summaryGenerationService;
     }
 
     public async Task<ProductAnalysisReport> AnalyzeByUrlAsync(ProductAnalysisRequest request)
@@ -31,35 +34,56 @@ public class ProductAnalysisService : IProductAnalysisService
             .Select(r => _reviewSentimentService.Analyze(r.Text))
             .ToList();
 
+        var processedReviewsCount = analyzedReviews.Count;
         var positiveCount = analyzedReviews.Count(r => r.Sentiment == SentimentLabel.Positive);
         var negativeCount = analyzedReviews.Count(r => r.Sentiment == SentimentLabel.Negative);
         var uncertainCount = analyzedReviews.Count(r => r.Sentiment == SentimentLabel.Uncertain);
 
-        var totalReviews = analyzedReviews.Count;
+        var totalReviews = productReviewSet.TotalReviewEntries > 0
+            ? productReviewSet.TotalReviewEntries
+            : processedReviewsCount;
 
-        var sentimentScore = totalReviews == 0
+        var sentimentScore = processedReviewsCount == 0
             ? 0
-            : Math.Round((double)positiveCount / totalReviews * 100, 2);
+            : Math.Round((double)positiveCount / processedReviewsCount * 100, 2);
 
         var aspects = _aspectExtractionService.Extract(analyzedReviews);
 
-        return new ProductAnalysisReport
+        var fallbackSummary = BuildSummary(
+            productReviewSet.ProductName,
+            totalReviews,
+            processedReviewsCount,
+            positiveCount,
+            negativeCount,
+            uncertainCount,
+            aspects);
+
+        var report = new ProductAnalysisReport
         {
             ProductName = productReviewSet.ProductName,
             Url = productReviewSet.Url,
             TotalReviews = totalReviews,
+            ProcessedReviewsCount = processedReviewsCount,
             PositiveCount = positiveCount,
             NegativeCount = negativeCount,
             UncertainCount = uncertainCount,
             SentimentScore = sentimentScore,
             AspectSummary = aspects,
-            Summary = BuildSummary(productReviewSet.ProductName, positiveCount, negativeCount, uncertainCount, aspects),
+            Summary = fallbackSummary,
             Reviews = analyzedReviews
         };
+
+        var generatedSummary = await _summaryGenerationService.GenerateAsync(report, fallbackSummary);
+        report.Summary = generatedSummary.Summary;
+        report.SummarySource = generatedSummary.Source;
+
+        return report;
     }
 
     private static string BuildSummary(
         string productName,
+        int totalReviews,
+        int processedReviewsCount,
         int positiveCount,
         int negativeCount,
         int uncertainCount,
@@ -67,7 +91,9 @@ public class ProductAnalysisService : IProductAnalysisService
     {
         var usedAspects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var tone = positiveCount > negativeCount
+        var tone = negativeCount == 0 && positiveCount > 0
+            ? "воспринимается положительно"
+            : positiveCount > negativeCount
             ? "в целом воспринимается положительно"
             : positiveCount < negativeCount
                 ? "в целом воспринимается скорее отрицательно"
@@ -105,7 +131,9 @@ public class ProductAnalysisService : IProductAnalysisService
         var summaryParts = new List<string>
         {
             $"{productName} {tone}.",
-            $"Положительных отзывов: {positiveCount}, отрицательных: {negativeCount}, неопределённых: {uncertainCount}.",
+            totalReviews > processedReviewsCount
+                ? $"На странице найдено {totalReviews} отзывов, из них текстовых для анализа: {processedReviewsCount}. Положительных: {positiveCount}, отрицательных: {negativeCount}, неопределённых: {uncertainCount}."
+                : $"Положительных отзывов: {positiveCount}, отрицательных: {negativeCount}, неопределённых: {uncertainCount}.",
             prosText,
             consText
         };

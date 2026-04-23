@@ -1,6 +1,6 @@
 {
   "modelId": "sismetanin/rubert-ru-sentiment-rureviews",
-  "downloadedAt": "2026-04-19T11:09:48.192544Z",
+  "downloadedAt": "2026-04-21T08:21:32.008021Z",
   "onnxPath": "/Users/popovandrej/Desktop/ITServer/ReviewInsight/SentimentApi/Data/OnnxSentiment/model.onnx",
   "tokenizerPath": "/Users/popovandrej/Desktop/ITServer/ReviewInsight/SentimentApi/Data/OnnxSentiment",
   "labels": {

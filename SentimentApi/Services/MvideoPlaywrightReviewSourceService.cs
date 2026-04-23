@@ -1,4 +1,6 @@
 using Microsoft.Playwright;
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using SentimentApi.Models.Domain;
 using SentimentApi.Services.Interfaces;
@@ -7,6 +9,28 @@ namespace SentimentApi.Services;
 
 public class MvideoPlaywrightReviewSourceService : IReviewSourceService
 {
+    private const int ReviewsPerPage = 20;
+    private const int MaxReviewsToAnalyze = 100;
+
+    private static readonly string[] ReviewContainerSelectors =
+    {
+        "[data-testid*='review']",
+        "[data-test-id*='review']",
+        "[class*='review'][class*='item']",
+        "[class*='Review'][class*='Item']",
+        "[class*='review-card']",
+        "[class*='ReviewCard']",
+        "article[class*='review']",
+        "article[data-testid*='review']"
+    };
+
+    private readonly HttpClient _httpClient;
+
+    public MvideoPlaywrightReviewSourceService(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
+
     public async Task<ProductReviewSet> GetReviewsByUrlAsync(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
@@ -16,6 +40,22 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
             throw new KeyNotFoundException("Сейчас поддерживаются только ссылки на М.Видео.");
 
         var reviewUrl = BuildReviewUrl(uri);
+        var productId = ExtractProductId(uri);
+
+        if (!string.IsNullOrWhiteSpace(productId))
+        {
+            var apiReviews = await TryGetReviewsFromApiAsync(productId);
+            if (apiReviews.Reviews.Count > 0)
+            {
+                return new ProductReviewSet
+                {
+                    ProductName = BuildProductNameFromUrl(uri),
+                    Url = reviewUrl,
+                    TotalReviewEntries = apiReviews.TotalReviewEntries,
+                    Reviews = apiReviews.Reviews
+                };
+            }
+        }
 
         using var playwright = await Playwright.CreateAsync();
 
@@ -68,6 +108,7 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
         {
             ProductName = productName,
             Url = reviewUrl,
+            TotalReviewEntries = reviews.Count,
             Reviews = reviews
         };
     }
@@ -80,6 +121,104 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
             return url;
 
         return url.TrimEnd('/') + "/reviews";
+    }
+
+    private async Task<ApiReviewFetchResult> TryGetReviewsFromApiAsync(string productId)
+    {
+        var result = new List<Review>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var currentPage = 1;
+        var totalPages = 1;
+        var totalReviewEntries = 0;
+
+        while (currentPage <= totalPages && result.Count < MaxReviewsToAnalyze)
+        {
+            var endpoint =
+                $"https://www.mvideo.ru/bff/reviews/aplaut?context=product&contextId={productId}&filter=&sort=helpfulness%3Adesc&page={currentPage}&perPage={ReviewsPerPage}";
+
+            using var response = await _httpClient.GetAsync(endpoint);
+            if (!response.IsSuccessStatusCode)
+                break;
+
+            var payload = await response.Content.ReadFromJsonAsync<MvideoReviewsApiResponse>();
+            var body = payload?.Body;
+            var reviews = body?.Reviews ?? [];
+            totalReviewEntries = Math.Max(totalReviewEntries, body?.Meta?.TotalCount ?? body?.TotalNumber ?? 0);
+
+            if (reviews.Count == 0 && currentPage == 1)
+                break;
+
+            foreach (var review in reviews)
+            {
+                var text = BuildReviewText(review);
+                if (string.IsNullOrWhiteSpace(text) || !seen.Add(text))
+                    continue;
+
+                result.Add(new Review
+                {
+                    Text = text,
+                    Source = "mvideo"
+                });
+
+                if (result.Count >= MaxReviewsToAnalyze)
+                    break;
+            }
+
+            totalPages = Math.Max(body?.Meta?.TotalPages ?? 1, 1);
+            currentPage++;
+        }
+
+        return new ApiReviewFetchResult(result, totalReviewEntries);
+    }
+
+    private static string ExtractProductId(Uri uri)
+    {
+        var match = Regex.Match(uri.AbsolutePath, @"-(\d+)(?:/reviews)?/?$", RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[1].Value : string.Empty;
+    }
+
+    private static string BuildProductNameFromUrl(Uri uri)
+    {
+        var segment = uri.AbsolutePath
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault(part => part.Contains('-', StringComparison.Ordinal));
+
+        if (string.IsNullOrWhiteSpace(segment))
+            return "Товар М.Видео";
+
+        var withoutId = Regex.Replace(segment, @"-\d+$", string.Empty);
+        var decoded = Uri.UnescapeDataString(withoutId).Replace('-', ' ').Trim();
+
+        return string.IsNullOrWhiteSpace(decoded)
+            ? "Товар М.Видео"
+            : decoded;
+    }
+
+    private static string BuildReviewText(MvideoApiReview review)
+    {
+        var parts = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(review.Benefits))
+            parts.Add($"Плюсы {NormalizeApiText(review.Benefits)}");
+
+        if (!string.IsNullOrWhiteSpace(review.Drawbacks))
+            parts.Add($"Минусы {NormalizeApiText(review.Drawbacks)}");
+
+        if (!string.IsNullOrWhiteSpace(review.Text))
+            parts.Add($"Комментарий {NormalizeApiText(review.Text)}");
+
+        return string.Join(" ", parts).Trim();
+    }
+
+    private static string NormalizeApiText(string text)
+    {
+        var normalized = text
+            .Replace("&quot;", "\"", StringComparison.Ordinal)
+            .Replace("<br>", " ", StringComparison.OrdinalIgnoreCase)
+            .Replace("<br/>", " ", StringComparison.OrdinalIgnoreCase)
+            .Replace("<br />", " ", StringComparison.OrdinalIgnoreCase);
+
+        return CleanText(normalized);
     }
 
     private static async Task ScrollPageAsync(IPage page)
@@ -134,34 +273,15 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
         var result = new List<Review>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        var selectors = new[]
-        {
-            "[class*='review']",
-            "[class*='Review']",
-            "[data-testid*='review']",
-            "[data-test-id*='review']",
-            "article",
-            "section",
-            "li",
-            "div"
-        };
-
-        foreach (var selector in selectors)
+        foreach (var selector in ReviewContainerSelectors)
         {
             var elements = await page.QuerySelectorAllAsync(selector);
 
             foreach (var element in elements)
             {
-                string rawText;
-
-                try
-                {
-                    rawText = await element.InnerTextAsync();
-                }
-                catch
-                {
+                var rawText = await TryGetInnerTextAsync(element);
+                if (string.IsNullOrWhiteSpace(rawText))
                     continue;
-                }
 
                 foreach (var text in ExtractReviewCandidates(rawText))
                 {
@@ -185,7 +305,43 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
             }
         }
 
+        if (result.Count > 0)
+            return result;
+
+        var bodyText = await page.Locator("body").InnerTextAsync();
+        foreach (var text in ExtractReviewCandidates(bodyText))
+        {
+            if (!IsPotentialReview(text) || IsDuplicate(text, seen))
+                continue;
+
+            seen.Add(text);
+            result.Add(new Review
+            {
+                Text = text,
+                Source = "mvideo"
+            });
+
+            if (result.Count >= 20)
+                break;
+        }
+
         return result;
+    }
+
+    private static async Task<string?> TryGetInnerTextAsync(IElementHandle element)
+    {
+        try
+        {
+            return await element.InnerTextAsync();
+        }
+        catch (PlaywrightException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static IEnumerable<string> ExtractReviewCandidates(string rawText)
@@ -251,7 +407,14 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
 
     private static bool IsPageChromeText(string text)
     {
-        return text.Contains("интернет-магазин", StringComparison.OrdinalIgnoreCase)
+        var hasStatsSignature =
+            text.Contains("рекомендуют этот товар", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("на основании", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("оценка", StringComparison.OrdinalIgnoreCase) && text.Contains("из 5", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("отзывов", StringComparison.OrdinalIgnoreCase) && text.Contains("%", StringComparison.OrdinalIgnoreCase);
+
+        return hasStatsSignature
+               || text.Contains("интернет-магазин", StringComparison.OrdinalIgnoreCase)
                || text.Contains("каталог", StringComparison.OrdinalIgnoreCase)
                || text.Contains("корзина", StringComparison.OrdinalIgnoreCase)
                || text.Contains("личный кабинет", StringComparison.OrdinalIgnoreCase)
@@ -259,9 +422,7 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
                || text.Contains("самовывоз", StringComparison.OrdinalIgnoreCase)
                || text.Contains("оплата", StringComparison.OrdinalIgnoreCase)
                || text.Contains("оставить отзыв", StringComparison.OrdinalIgnoreCase)
-               || text.Contains("рекомендуют этот товар", StringComparison.OrdinalIgnoreCase)
-               || text.Contains("спасибо за отзыв", StringComparison.OrdinalIgnoreCase)
-               || text.Contains("отзывов", StringComparison.OrdinalIgnoreCase) && text.Contains("%", StringComparison.OrdinalIgnoreCase);
+               || text.Contains("спасибо за отзыв", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsDuplicate(string text, HashSet<string> seen)
@@ -412,20 +573,33 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
 
     private static ReviewSections ParseSections(string text)
     {
-        var pros = ExtractSection(text, "Плюсы", "Минусы", "Комментарий");
-        var cons = ExtractSection(text, "Минусы", "Комментарий");
-        var comment = ExtractSection(text, "Комментарий");
+        var pros = ExtractSectionByAliases(
+            text,
+            ["Плюсы", "Достоинства"],
+            ["Минусы", "Недостатки", "Комментарий"]);
+        var cons = ExtractSectionByAliases(
+            text,
+            ["Минусы", "Недостатки"],
+            ["Комментарий", "Плюсы", "Достоинства"]);
+        var comment = ExtractSectionByAliases(
+            text,
+            ["Комментарий"],
+            []);
 
         return new ReviewSections(pros, cons, comment);
     }
 
-    private static string ExtractSection(string text, string sectionName, params string[] nextSections)
+    private static string ExtractSectionByAliases(
+        string text,
+        string[] sectionNames,
+        string[] nextSections)
     {
         var nextPattern = nextSections.Length == 0
             ? "$"
             : string.Join("|", nextSections.Select(Regex.Escape));
+        var sectionPattern = string.Join("|", sectionNames.Select(Regex.Escape));
 
-        var pattern = $@"(?:^|\s){Regex.Escape(sectionName)}\s+(.*?)(?=\s+(?:{nextPattern})\s+|$)";
+        var pattern = $@"(?:^|\s)(?:{sectionPattern})\s+(.*?)(?=\s+(?:{nextPattern})\s+|$)";
         var match = Regex.Match(
             text,
             pattern,
@@ -445,4 +619,44 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
     }
 
     private sealed record ReviewSections(string Pros, string Cons, string Comment);
+    private sealed record ApiReviewFetchResult(List<Review> Reviews, int TotalReviewEntries);
+
+    private sealed class MvideoReviewsApiResponse
+    {
+        [JsonPropertyName("body")]
+        public MvideoReviewsApiBody? Body { get; set; }
+    }
+
+    private sealed class MvideoReviewsApiBody
+    {
+        [JsonPropertyName("totalNumber")]
+        public int TotalNumber { get; set; }
+
+        [JsonPropertyName("meta")]
+        public MvideoReviewsApiMeta? Meta { get; set; }
+
+        [JsonPropertyName("reviews")]
+        public List<MvideoApiReview> Reviews { get; set; } = [];
+    }
+
+    private sealed class MvideoReviewsApiMeta
+    {
+        [JsonPropertyName("totalCount")]
+        public int TotalCount { get; set; }
+
+        [JsonPropertyName("totalPages")]
+        public int TotalPages { get; set; }
+    }
+
+    private sealed class MvideoApiReview
+    {
+        [JsonPropertyName("text")]
+        public string Text { get; set; } = "";
+
+        [JsonPropertyName("drawbacks")]
+        public string Drawbacks { get; set; } = "";
+
+        [JsonPropertyName("benefits")]
+        public string Benefits { get; set; } = "";
+    }
 }
