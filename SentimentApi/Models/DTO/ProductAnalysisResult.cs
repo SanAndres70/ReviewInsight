@@ -2,19 +2,22 @@ namespace SentimentApi.Models.DTO;
 
 public class ProductAnalysisResult
 {
-    public string ProductName { get; set; } = "";
-    public string Url { get; set; } = "";
+    public required string ProductName { get; set; }
+    public required string Url { get; set; }
     public int TotalReviews { get; set; }
     public int ProcessedReviewsCount { get; set; }
     public int PositiveCount { get; set; }
     public int NegativeCount { get; set; }
     public int UncertainCount { get; set; }
     public double SentimentScore { get; set; }
-    public List<string> Pros { get; set; } = new();
-    public List<string> Cons { get; set; } = new();
-    public List<string> Controversial { get; set; } = new();
-    public List<ProductAspectInsightDto> AspectInsights { get; set; } = new();
-    public string Summary { get; set; } = "";
-    public string SummarySource { get; set; } = "";
-    public List<AnalyzedReviewDto> Reviews { get; set; } = new();
+    public required List<string> Pros { get; set; }
+    public required List<string> Cons { get; set; }
+    public required List<string> Controversial { get; set; }
+    public required List<ProductAspectInsightDto> AspectInsights { get; set; }
+    public required string Summary { get; set; }
+    public required string SummarySource { get; set; }
+    public required string CacheStatus { get; set; }
+    public int AvailableStoresCount { get; set; }
+    public required List<StoreAvailabilityDto> Stores { get; set; }
+    public required List<AnalyzedReviewDto> Reviews { get; set; }
 }

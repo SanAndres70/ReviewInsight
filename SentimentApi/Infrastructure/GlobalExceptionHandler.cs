@@ -1,6 +1,9 @@
 using System.Net.Http;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
+using ReviewInsight.Application.Exceptions;
 
 namespace SentimentApi.Infrastructure;
 
@@ -18,6 +21,11 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         var (statusCode, title) = exception switch
         {
             ArgumentException => (StatusCodes.Status400BadRequest, "Некорректный запрос"),
+            AuthenticationException => (StatusCodes.Status401Unauthorized, "Ошибка авторизации"),
+            UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Доступ запрещен"),
+            ConflictException => (StatusCodes.Status409Conflict, "Конфликт данных"),
+            DbUpdateException dbUpdateException when IsUniqueConstraintViolation(dbUpdateException)
+                => (StatusCodes.Status409Conflict, "Конфликт данных"),
             KeyNotFoundException => (StatusCodes.Status404NotFound, "Данные не найдены"),
 
             HttpRequestException => (
@@ -49,6 +57,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
             InvalidOperationException => (StatusCodes.Status500InternalServerError, "Ошибка обработки данных"),
             NotSupportedException => (StatusCodes.Status500InternalServerError, "Функциональность пока не реализована"),
+            DbUpdateException => (StatusCodes.Status500InternalServerError, "Ошибка сохранения данных"),
 
             _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера")
         };
@@ -64,5 +73,13 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
         await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
         return true;
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+    {
+        if (exception.InnerException is PostgresException postgresException)
+            return postgresException.SqlState == PostgresErrorCodes.UniqueViolation;
+
+        return exception.InnerException?.Message.Contains("unique", StringComparison.OrdinalIgnoreCase) == true;
     }
 }

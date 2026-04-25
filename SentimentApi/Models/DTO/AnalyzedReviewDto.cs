@@ -1,10 +1,10 @@
-using SentimentApi.Models.ML;
+using ReviewInsight.Application.Models.ML;
 
 namespace SentimentApi.Models.DTO;
 
 public class AnalyzedReviewDto
 {
-    public string Text { get; set; } = "";
+    public required string Text { get; set; }
     public SentimentLabel Sentiment { get; set; }
     public float Probability { get; set; }
 }

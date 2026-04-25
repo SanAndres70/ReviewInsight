@@ -1,4 +1,4 @@
-using SentimentApi.Models.Domain;
+using ReviewInsight.Application.Models.Domain;
 using SentimentApi.Models.DTO;
 
 namespace SentimentApi.Mappers;

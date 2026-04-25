@@ -1,4 +1,4 @@
-using SentimentApi.Models.Domain;
+using ReviewInsight.Application.Models.Domain;
 using SentimentApi.Models.DTO;
 
 namespace SentimentApi.Mappers;
@@ -9,7 +9,8 @@ public static class ProductAnalysisMapper
     {
         return new ProductAnalysisRequest
         {
-            Url = dto.Url
+            Url = dto.Url,
+            ForceRefresh = dto.ForceRefresh
         };
     }
 
@@ -17,7 +18,8 @@ public static class ProductAnalysisMapper
     {
         return new AnalyzeProductByUrlRequest
         {
-            Url = domain.Url
+            Url = domain.Url,
+            ForceRefresh = domain.ForceRefresh
         };
     }
 
@@ -41,6 +43,9 @@ public static class ProductAnalysisMapper
                 .ToList(),
             Summary = domain.Summary,
             SummarySource = domain.SummarySource,
+            CacheStatus = domain.CacheStatus,
+            AvailableStoresCount = domain.AvailableStoresCount,
+            Stores = domain.Stores.Select(StoreAvailabilityMapper.ToDto).ToList(),
             Reviews = domain.Reviews.Select(ReviewMapper.ToDto).ToList()
         };
     }
@@ -59,6 +64,9 @@ public static class ProductAnalysisMapper
             SentimentScore = dto.SentimentScore,
             Summary = dto.Summary,
             SummarySource = dto.SummarySource,
+            CacheStatus = dto.CacheStatus,
+            AvailableStoresCount = dto.AvailableStoresCount,
+            Stores = dto.Stores.Select(StoreAvailabilityMapper.ToDomain).ToList(),
             AspectSummary = new ProductAspectSummary
             {
                 Pros = dto.Pros,

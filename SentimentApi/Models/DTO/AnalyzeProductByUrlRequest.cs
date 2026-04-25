@@ -1,5 +1,6 @@
 namespace SentimentApi.Models.DTO;
 public class AnalyzeProductByUrlRequest
 {
-    public string Url { get; set; } = "";
+    public required string Url { get; set; }
+    public bool ForceRefresh { get; set; }
 }

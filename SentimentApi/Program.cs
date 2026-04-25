@@ -1,11 +1,22 @@
 using System.Text.Json.Serialization;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using ReviewInsight.Application.DependencyInjection;
+using ReviewInsight.Infrastructure.DependencyInjection;
+using ReviewInsight.Infrastructure.Options;
+using ReviewInsight.Infrastructure.Persistence;
 using SentimentApi.Infrastructure;
+using SentimentApi.Models.DTO;
 using SentimentApi.Options;
-using SentimentApi.Services;
-using SentimentApi.Services.Interfaces;
 
 
 var builder = WebApplication.CreateBuilder(args);
+var disableLocalConfiguration = builder.Configuration.GetValue<bool>("DisableLocalConfiguration");
+if (!disableLocalConfiguration)
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -18,52 +29,51 @@ builder.Services
     });
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-builder.Services.Configure<SentimentModelOptions>(
-    builder.Configuration.GetSection(SentimentModelOptions.SectionName));
-builder.Services.Configure<SummaryGenerationOptions>(
-    builder.Configuration.GetSection(SummaryGenerationOptions.SectionName));
-
-// builder.Services.AddScoped<IReviewSourceService, DnsPlaywrightReviewSourceService>();
-builder.Services.AddHttpClient<MvideoPlaywrightReviewSourceService>();
-builder.Services.AddScoped<IReviewSourceService>(serviceProvider =>
-    serviceProvider.GetRequiredService<MvideoPlaywrightReviewSourceService>());
-
-builder.Services.AddSingleton<MlNetReviewSentimentService>();
-builder.Services.AddSingleton<OnnxReviewSentimentService>();
-builder.Services.AddSingleton<ITextTokenizer, RubertTokenizerService>();
-builder.Services.AddSingleton<IAspectDictionaryProvider, JsonAspectDictionaryProvider>();
-builder.Services.AddSingleton<IReviewSentimentService>(serviceProvider =>
+builder.Services.AddSwaggerGen(options =>
 {
-    var options = serviceProvider
-        .GetRequiredService<Microsoft.Extensions.Options.IOptions<SentimentModelOptions>>()
-        .Value;
-
-    return string.Equals(options.Provider, "Onnx", StringComparison.OrdinalIgnoreCase)
-        ? serviceProvider.GetRequiredService<OnnxReviewSentimentService>()
-        : serviceProvider.GetRequiredService<MlNetReviewSentimentService>();
+    options.SupportNonNullableReferenceTypes();
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "JWT access token"
+    });
+    options.OperationFilter<AuthorizeOperationFilter>();
 });
-builder.Services.AddSingleton<IAspectExtractionService, RuleBasedAspectExtractionService>();
-builder.Services.AddSingleton<RuleBasedSummaryGenerationService>();
-builder.Services.AddHttpClient<OllamaSummaryGenerationService>();
-builder.Services.AddScoped<ISummaryGenerationService>(serviceProvider =>
-{
-    var options = serviceProvider
-        .GetRequiredService<Microsoft.Extensions.Options.IOptions<SummaryGenerationOptions>>()
-        .Value;
+builder.Services.Configure<ClientUiOptions>(
+    builder.Configuration.GetSection(ClientUiOptions.SectionName));
+builder.Services.AddApplication(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration);
 
-    return string.Equals(options.Provider, "LocalLlm", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(options.Provider, "Ollama", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(options.Provider, "DeepSeek", StringComparison.OrdinalIgnoreCase)
-            ? serviceProvider.GetRequiredService<OllamaSummaryGenerationService>()
-            : serviceProvider.GetRequiredService<RuleBasedSummaryGenerationService>();
-});
+var jwtOptions = JwtOptionsResolver.Build(builder.Configuration);
 
-builder.Services.AddScoped<IProductAnalysisService, ProductAnalysisService>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateIssuerSigningKey = true,
+            ValidateLifetime = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidAudience = jwtOptions.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
+
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
@@ -73,7 +83,41 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 app.MapGet("/", () => "ReviewInsight API is running");
+app.MapGet("/demo", () => Results.Redirect("/demo/index.html"))
+    .ExcludeFromDescription();
+app.MapGet(
+    "/api/client-config",
+    (Microsoft.Extensions.Options.IOptions<ClientUiOptions> options) =>
+    {
+        var ui = options.Value;
 
-app.Services.GetRequiredService<IReviewSentimentService>();
+        return Results.Ok(new ClientConfigResponse
+        {
+            YandexMapsApiKey = ui.YandexMapsApiKey,
+            HasYandexMapsApiKey = !string.IsNullOrWhiteSpace(ui.YandexMapsApiKey),
+            MaxStoresOnMap = Math.Max(1, ui.MaxStoresOnMap)
+        });
+    })
+    .WithName("GetClientConfig")
+    .WithSummary("Возвращает конфигурацию demo-клиента.")
+    .Produces<ClientConfigResponse>(StatusCodes.Status200OK);
+
+app.Services.GetRequiredService<ReviewInsight.Application.Services.Interfaces.IReviewSentimentService>();
+
+using (var scope = app.Services.CreateScope())
+{
+    var databaseOptions = scope.ServiceProvider
+        .GetRequiredService<Microsoft.Extensions.Options.IOptions<DatabaseOptions>>()
+        .Value;
+
+    if (databaseOptions.ApplyMigrationsOnStartup)
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<ReviewInsightDbContext>();
+        if (dbContext.Database.IsRelational())
+            dbContext.Database.Migrate();
+    }
+}
 
 app.Run();
+
+public partial class Program;

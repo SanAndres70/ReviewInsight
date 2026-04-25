@@ -7,6 +7,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SentimentApi", "SentimentAp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SentimentModelTrainer", "SentimentModelTrainer\SentimentModelTrainer.csproj", "{8E0DD915-81A0-4E25-AB63-96974F8D3D8C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SentimentApi.Tests", "SentimentApi.Tests\SentimentApi.Tests.csproj", "{5782E6DA-DA25-4A4A-80F7-185F2F633450}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ReviewInsight.Application", "ReviewInsight.Application\ReviewInsight.Application.csproj", "{F38CE78C-9378-4EBB-B8F7-9CC3B420261F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ReviewInsight.Infrastructure", "ReviewInsight.Infrastructure\ReviewInsight.Infrastructure.csproj", "{719733D3-6CDF-4A04-88BB-DFF27037FD12}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +30,17 @@ Global
 		{8E0DD915-81A0-4E25-AB63-96974F8D3D8C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8E0DD915-81A0-4E25-AB63-96974F8D3D8C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8E0DD915-81A0-4E25-AB63-96974F8D3D8C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5782E6DA-DA25-4A4A-80F7-185F2F633450}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5782E6DA-DA25-4A4A-80F7-185F2F633450}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5782E6DA-DA25-4A4A-80F7-185F2F633450}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5782E6DA-DA25-4A4A-80F7-185F2F633450}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F38CE78C-9378-4EBB-B8F7-9CC3B420261F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F38CE78C-9378-4EBB-B8F7-9CC3B420261F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F38CE78C-9378-4EBB-B8F7-9CC3B420261F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F38CE78C-9378-4EBB-B8F7-9CC3B420261F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{719733D3-6CDF-4A04-88BB-DFF27037FD12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{719733D3-6CDF-4A04-88BB-DFF27037FD12}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{719733D3-6CDF-4A04-88BB-DFF27037FD12}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{719733D3-6CDF-4A04-88BB-DFF27037FD12}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
