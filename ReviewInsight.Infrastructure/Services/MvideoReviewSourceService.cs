@@ -7,17 +7,20 @@ namespace ReviewInsight.Infrastructure.Services;
 public class MvideoReviewSourceService : IReviewSourceService
 {
     private readonly MvideoReviewsApiClient _apiClient;
+    private readonly MvideoProductMetadataClient _productMetadataClient;
     private readonly MvideoStoreAvailabilityClient _storeAvailabilityClient;
     private readonly MvideoPlaywrightReviewSourceService _playwrightFallbackService;
     private readonly ILogger<MvideoReviewSourceService> _logger;
 
     public MvideoReviewSourceService(
         MvideoReviewsApiClient apiClient,
+        MvideoProductMetadataClient productMetadataClient,
         MvideoStoreAvailabilityClient storeAvailabilityClient,
         MvideoPlaywrightReviewSourceService playwrightFallbackService,
         ILogger<MvideoReviewSourceService> logger)
     {
         _apiClient = apiClient;
+        _productMetadataClient = productMetadataClient;
         _storeAvailabilityClient = storeAvailabilityClient;
         _playwrightFallbackService = playwrightFallbackService;
         _logger = logger;
@@ -51,10 +54,12 @@ public class MvideoReviewSourceService : IReviewSourceService
         }
 
         var availability = await TryGetAvailabilityAsync(uri);
+        var productImageUrl = await TryGetProductImageUrlAsync(uri);
 
         return new ProductReviewSet
         {
             ProductName = MvideoUrlHelper.BuildProductNameFromUrl(uri),
+            ProductImageUrl = productImageUrl,
             Url = reviewUrl,
             TotalReviewEntries = apiReviews.TotalReviewEntries,
             AvailableStoresCount = availability.AvailableStoresCount,
@@ -76,6 +81,22 @@ public class MvideoReviewSourceService : IReviewSourceService
         {
             _logger.LogWarning(exception, "Не удалось получить наличие по магазинам для M.Video URL {Url}", uri);
             return new MvideoStoreAvailabilityClient.MvideoStoreAvailabilityResult();
+        }
+    }
+
+    private async Task<string?> TryGetProductImageUrlAsync(Uri uri)
+    {
+        try
+        {
+            return await _productMetadataClient.TryGetProductImageUrlAsync(uri);
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException
+            || exception is TaskCanceledException
+            || exception is InvalidOperationException)
+        {
+            _logger.LogWarning(exception, "Не удалось получить изображение товара для M.Video URL {Url}", uri);
+            return null;
         }
     }
 }

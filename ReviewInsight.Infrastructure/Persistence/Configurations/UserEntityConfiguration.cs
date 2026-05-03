@@ -28,5 +28,10 @@ public sealed class UserEntityConfiguration : IEntityTypeConfiguration<UserEntit
 
         builder.HasIndex(user => user.Email)
             .IsUnique();
+
+        builder.HasMany(user => user.ProductAnalysisHistory)
+            .WithOne(history => history.User)
+            .HasForeignKey(history => history.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

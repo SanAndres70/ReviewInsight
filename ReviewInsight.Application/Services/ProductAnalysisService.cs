@@ -110,6 +110,7 @@ public class ProductAnalysisService : IProductAnalysisService
         var report = new ProductAnalysisReport
         {
             ProductName = productReviewSet.ProductName,
+            ProductImageUrl = productReviewSet.ProductImageUrl,
             Url = productReviewSet.Url,
             TotalReviews = totalReviews,
             ProcessedReviewsCount = processedReviewsCount,
@@ -439,6 +440,7 @@ public class ProductAnalysisService : IProductAnalysisService
         return new ProductAnalysisReport
         {
             ProductName = source.ProductName,
+            ProductImageUrl = source.ProductImageUrl,
             Url = source.Url,
             TotalReviews = source.TotalReviews,
             ProcessedReviewsCount = source.ProcessedReviewsCount,

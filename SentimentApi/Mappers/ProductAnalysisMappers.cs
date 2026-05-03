@@ -28,6 +28,7 @@ public static class ProductAnalysisMapper
         return new ProductAnalysisResult
         {
             ProductName = domain.ProductName,
+            ProductImageUrl = domain.ProductImageUrl,
             Url = domain.Url,
             TotalReviews = domain.TotalReviews,
             ProcessedReviewsCount = domain.ProcessedReviewsCount,
@@ -55,6 +56,7 @@ public static class ProductAnalysisMapper
         return new ProductAnalysisReport
         {
             ProductName = dto.ProductName,
+            ProductImageUrl = dto.ProductImageUrl,
             Url = dto.Url,
             TotalReviews = dto.TotalReviews,
             ProcessedReviewsCount = dto.ProcessedReviewsCount,

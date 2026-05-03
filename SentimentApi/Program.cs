@@ -116,6 +116,12 @@ using (var scope = app.Services.CreateScope())
         if (dbContext.Database.IsRelational())
             dbContext.Database.Migrate();
     }
+
+    if (databaseOptions.SeedDemoData)
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<ReviewInsightDbContext>();
+        await ReviewInsightDemoDataSeeder.SeedAsync(dbContext);
+    }
 }
 
 app.Run();

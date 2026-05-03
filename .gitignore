@@ -19,25 +19,57 @@ Folder.DotSettings.user
 .DS_Store
 Thumbs.db
 
+# Local agent / tool state
+.ai/
+.codex/
+
 # Logs
 *.log
+
+# Environment files
+.env
+.env.*
+!.env.example
 
 # NuGet
 *.nupkg
 packages/
 !**/packages/build/
 
+# Node / frontend build artifacts
+**/node_modules/
+**/dist/
+**/coverage/
+
+# Legacy static demo UI
+SentimentApi/wwwroot/demo/
+
 # Temporary / cache
 *.cache
 *.tmp
 *.temp
+*.pid
 
 # Test results
 TestResults/
+coverage/
 
 # Local app settings
 appsettings.Local.json
 appsettings.*.local.json
 
-# ML model artifact
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Debug artifacts
+mvideo-debug.*
+playwright-report/
+test-results/
+
+# ML model artifacts
 SentimentApi/Data/model.zip
+SentimentApi/Data/OnnxSentiment/model.onnx
+SentimentApi/Data/OnnxSentiment/model.onnx.data
+SentimentApi/Data/OnnxSentiment/vocab.txt

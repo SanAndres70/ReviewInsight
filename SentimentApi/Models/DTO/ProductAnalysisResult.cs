@@ -3,6 +3,7 @@ namespace SentimentApi.Models.DTO;
 public class ProductAnalysisResult
 {
     public required string ProductName { get; set; }
+    public string? ProductImageUrl { get; set; }
     public required string Url { get; set; }
     public int TotalReviews { get; set; }
     public int ProcessedReviewsCount { get; set; }

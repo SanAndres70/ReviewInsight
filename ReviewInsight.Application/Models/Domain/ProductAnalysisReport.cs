@@ -3,6 +3,7 @@ namespace ReviewInsight.Application.Models.Domain;
 public class ProductAnalysisReport
 {
     public string ProductName { get; set; } = "";
+    public string? ProductImageUrl { get; set; }
     public string Url { get; set; } = "";
     public int TotalReviews { get; set; }
     public int ProcessedReviewsCount { get; set; }

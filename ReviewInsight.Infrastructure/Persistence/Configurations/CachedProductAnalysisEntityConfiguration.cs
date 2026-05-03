@@ -28,6 +28,10 @@ public sealed class CachedProductAnalysisEntityConfiguration : IEntityTypeConfig
             .HasMaxLength(2048)
             .IsRequired();
 
+        builder.Property(entity => entity.Source)
+            .HasMaxLength(64)
+            .IsRequired();
+
         builder.Property(entity => entity.ReportJson)
             .HasColumnType("text")
             .IsRequired();
@@ -35,7 +39,12 @@ public sealed class CachedProductAnalysisEntityConfiguration : IEntityTypeConfig
         builder.Property(entity => entity.UpdatedAtUtc)
             .IsRequired();
 
+        builder.Property(entity => entity.ExpiresAtUtc)
+            .IsRequired();
+
         builder.HasIndex(entity => new { entity.NormalizedUrl, entity.CacheKeyVersion })
             .IsUnique();
+        builder.HasIndex(entity => entity.ProductUrl);
+        builder.HasIndex(entity => entity.ExpiresAtUtc);
     }
 }

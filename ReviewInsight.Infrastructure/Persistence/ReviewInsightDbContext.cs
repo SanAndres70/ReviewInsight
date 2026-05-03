@@ -13,6 +13,8 @@ public sealed class ReviewInsightDbContext : DbContext
     public DbSet<UserEntity> Users => Set<UserEntity>();
     public DbSet<CachedProductAnalysisEntity> CachedProductAnalyses => Set<CachedProductAnalysisEntity>();
     public DbSet<ProductAnalysisHistoryEntity> ProductAnalysisHistory => Set<ProductAnalysisHistoryEntity>();
+    public DbSet<ProcessedReviewEntity> ProcessedReviews => Set<ProcessedReviewEntity>();
+    public DbSet<AnalysisAspectEntity> AnalysisAspects => Set<AnalysisAspectEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

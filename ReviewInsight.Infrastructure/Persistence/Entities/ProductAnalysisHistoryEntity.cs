@@ -7,6 +7,7 @@ public sealed class ProductAnalysisHistoryEntity
     public string NormalizedUrl { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
     public string ProductUrl { get; set; } = string.Empty;
+    public string Source { get; set; } = string.Empty;
     public string ReportJson { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
     public string SummarySource { get; set; } = string.Empty;
@@ -20,4 +21,6 @@ public sealed class ProductAnalysisHistoryEntity
     public DateTime CreatedAtUtc { get; set; }
 
     public UserEntity? User { get; set; }
+    public List<ProcessedReviewEntity> ProcessedReviews { get; set; } = new();
+    public List<AnalysisAspectEntity> AnalysisAspects { get; set; } = new();
 }

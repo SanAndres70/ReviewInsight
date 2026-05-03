@@ -24,6 +24,10 @@ public sealed class ProductAnalysisHistoryEntityConfiguration : IEntityTypeConfi
             .HasMaxLength(2048)
             .IsRequired();
 
+        builder.Property(entity => entity.Source)
+            .HasMaxLength(64)
+            .IsRequired();
+
         builder.Property(entity => entity.ReportJson)
             .HasColumnType("text")
             .IsRequired();
@@ -40,11 +44,22 @@ public sealed class ProductAnalysisHistoryEntityConfiguration : IEntityTypeConfi
             .IsRequired();
 
         builder.HasOne(entity => entity.User)
-            .WithMany()
+            .WithMany(user => user.ProductAnalysisHistory)
             .HasForeignKey(entity => entity.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(entity => entity.ProcessedReviews)
+            .WithOne(review => review.Analysis)
+            .HasForeignKey(review => review.AnalysisId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(entity => entity.AnalysisAspects)
+            .WithOne(aspect => aspect.Analysis)
+            .HasForeignKey(aspect => aspect.AnalysisId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(entity => new { entity.UserId, entity.CreatedAtUtc });
         builder.HasIndex(entity => new { entity.UserId, entity.NormalizedUrl, entity.CreatedAtUtc });
+        builder.HasIndex(entity => entity.ProductUrl);
     }
 }

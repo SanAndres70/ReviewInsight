@@ -86,6 +86,7 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
         await ScrollPageAsync(page);
 
         var productName = await ExtractProductNameAsync(page);
+        var productImageUrl = await ExtractProductImageUrlAsync(page);
         var reviews = await ExtractReviewsAsync(page);
 
         if (reviews.Count == 0)
@@ -100,6 +101,7 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
         return new ProductReviewSet
         {
             ProductName = productName,
+            ProductImageUrl = productImageUrl,
             Url = reviewUrl,
             TotalReviewEntries = reviews.Count,
             AvailableStoresCount = availability.AvailableStoresCount,
@@ -169,6 +171,27 @@ public class MvideoPlaywrightReviewSourceService : IReviewSourceService
             return fromTitle;
 
         return "Товар М.Видео";
+    }
+
+    private static async Task<string?> ExtractProductImageUrlAsync(IPage page)
+    {
+        foreach (var selector in new[]
+                 {
+                     "meta[property='og:image']",
+                     "meta[name='twitter:image']",
+                     "meta[property='vk:image']"
+                 })
+        {
+            var node = await page.QuerySelectorAsync(selector);
+            if (node is null)
+                continue;
+
+            var content = await node.GetAttributeAsync("content");
+            if (!string.IsNullOrWhiteSpace(content))
+                return content.Trim();
+        }
+
+        return null;
     }
 
     private static async Task<List<Review>> ExtractReviewsAsync(IPage page)

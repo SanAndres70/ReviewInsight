@@ -46,6 +46,7 @@ public static class InfrastructureServiceCollectionExtensions
         });
 
         services.AddHttpClient<MvideoReviewsApiClient>();
+        services.AddHttpClient<MvideoProductMetadataClient>();
         services.AddHttpClient<OllamaSummaryGenerationService>();
 
         services.AddScoped<IUserRepository, UserRepository>();

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ReviewInsight.Application.Models.Domain;
+using ReviewInsight.Application.Options;
 using ReviewInsight.Application.Services.Interfaces;
 using ReviewInsight.Infrastructure.Persistence;
 using ReviewInsight.Infrastructure.Persistence.Entities;
@@ -12,10 +14,14 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly ReviewInsightDbContext _dbContext;
+    private readonly AnalysisCacheOptions _cacheOptions;
 
-    public ProductAnalysisPersistenceRepository(ReviewInsightDbContext dbContext)
+    public ProductAnalysisPersistenceRepository(
+        ReviewInsightDbContext dbContext,
+        IOptions<AnalysisCacheOptions> cacheOptions)
     {
         _dbContext = dbContext;
+        _cacheOptions = cacheOptions.Value;
     }
 
     public async Task<ProductAnalysisReport?> GetCachedReportAsync(
@@ -54,10 +60,13 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
             _dbContext.CachedProductAnalyses.Add(entity);
         }
 
+        var updatedAtUtc = DateTime.UtcNow;
         entity.ProductName = report.ProductName;
         entity.ProductUrl = report.Url;
+        entity.Source = ResolveSource(report.Url);
         entity.ReportJson = JsonSerializer.Serialize(report, JsonOptions);
-        entity.UpdatedAtUtc = DateTime.UtcNow;
+        entity.UpdatedAtUtc = updatedAtUtc;
+        entity.ExpiresAtUtc = updatedAtUtc.AddMinutes(Math.Max(1, _cacheOptions.AbsoluteExpirationMinutes));
 
         await _dbContext.SaveChangesAsync();
     }
@@ -77,13 +86,15 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
         if (string.Equals(latestReportJson, reportJson, StringComparison.Ordinal))
             return;
 
-        _dbContext.ProductAnalysisHistory.Add(new ProductAnalysisHistoryEntity
+        var createdAtUtc = DateTime.UtcNow;
+        var historyEntity = new ProductAnalysisHistoryEntity
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             NormalizedUrl = normalizedUrl,
             ProductName = historyReport.ProductName,
             ProductUrl = historyReport.Url,
+            Source = ResolveSource(historyReport.Url),
             ReportJson = reportJson,
             Summary = historyReport.Summary,
             SummarySource = historyReport.SummarySource,
@@ -94,8 +105,13 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
             NegativeCount = historyReport.NegativeCount,
             UncertainCount = historyReport.UncertainCount,
             AvailableStoresCount = historyReport.AvailableStoresCount,
-            CreatedAtUtc = DateTime.UtcNow
-        });
+            CreatedAtUtc = createdAtUtc
+        };
+
+        historyEntity.ProcessedReviews.AddRange(BuildProcessedReviews(historyEntity.Id, historyReport, createdAtUtc));
+        historyEntity.AnalysisAspects.AddRange(BuildAnalysisAspects(historyEntity.Id, historyReport));
+
+        _dbContext.ProductAnalysisHistory.Add(historyEntity);
 
         await _dbContext.SaveChangesAsync();
     }
@@ -225,6 +241,7 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
         return new ProductAnalysisReport
         {
             ProductName = report.ProductName,
+            ProductImageUrl = report.ProductImageUrl,
             Url = report.Url,
             TotalReviews = report.TotalReviews,
             ProcessedReviewsCount = report.ProcessedReviewsCount,
@@ -269,6 +286,7 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
                         Aspect = insight.Aspect,
                         PositiveMentions = insight.PositiveMentions,
                         NegativeMentions = insight.NegativeMentions,
+                        TotalMentions = insight.TotalMentions,
                         PositiveShare = insight.PositiveShare,
                         NegativeShare = insight.NegativeShare,
                         DominantSentiment = insight.DominantSentiment,
@@ -278,5 +296,111 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
                     .ToList()
             }
         };
+    }
+
+    private static IReadOnlyCollection<ProcessedReviewEntity> BuildProcessedReviews(
+        Guid analysisId,
+        ProductAnalysisReport report,
+        DateTime createdAtUtc)
+    {
+        return report.Reviews
+            .Select((review, index) => new ProcessedReviewEntity
+            {
+                Id = Guid.NewGuid(),
+                AnalysisId = analysisId,
+                SortOrder = index + 1,
+                Text = review.Text,
+                Sentiment = review.Sentiment.ToString(),
+                SentimentScore = review.Probability,
+                CreatedAtUtc = createdAtUtc
+            })
+            .ToList();
+    }
+
+    private static IReadOnlyCollection<AnalysisAspectEntity> BuildAnalysisAspects(
+        Guid analysisId,
+        ProductAnalysisReport report)
+    {
+        var aspects = new Dictionary<string, AnalysisAspectEntity>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var insight in report.AspectSummary.Insights)
+        {
+            var type = insight.DominantSentiment switch
+            {
+                "Positive" => "Pro",
+                "Negative" => "Con",
+                _ => "Controversial"
+            };
+
+            UpsertAspect(
+                aspects,
+                analysisId,
+                insight.Aspect,
+                type,
+                Math.Max(1, insight.TotalMentions),
+                insight.PositiveMentions,
+                insight.NegativeMentions);
+        }
+
+        foreach (var pro in report.AspectSummary.Pros)
+            UpsertAspect(aspects, analysisId, pro, "Pro", 1, 1, 0);
+
+        foreach (var con in report.AspectSummary.Cons)
+            UpsertAspect(aspects, analysisId, con, "Con", 1, 0, 1);
+
+        foreach (var controversial in report.AspectSummary.Controversial)
+            UpsertAspect(aspects, analysisId, controversial, "Controversial", 1, 1, 1);
+
+        return aspects.Values.ToList();
+    }
+
+    private static void UpsertAspect(
+        IDictionary<string, AnalysisAspectEntity> aspects,
+        Guid analysisId,
+        string aspectText,
+        string aspectType,
+        int mentionCount,
+        int positiveMentions,
+        int negativeMentions)
+    {
+        if (string.IsNullOrWhiteSpace(aspectText))
+            return;
+
+        var normalizedText = aspectText.Trim();
+        var key = $"{normalizedText}|{aspectType}";
+        if (aspects.TryGetValue(key, out var existing))
+        {
+            existing.MentionCount = Math.Max(existing.MentionCount, mentionCount);
+            existing.PositiveMentions = Math.Max(existing.PositiveMentions, positiveMentions);
+            existing.NegativeMentions = Math.Max(existing.NegativeMentions, negativeMentions);
+            return;
+        }
+
+        aspects[key] = new AnalysisAspectEntity
+        {
+            Id = Guid.NewGuid(),
+            AnalysisId = analysisId,
+            AspectText = normalizedText,
+            AspectType = aspectType,
+            MentionCount = Math.Max(1, mentionCount),
+            PositiveMentions = Math.Max(0, positiveMentions),
+            NegativeMentions = Math.Max(0, negativeMentions)
+        };
+    }
+
+    private static string ResolveSource(string productUrl)
+    {
+        if (!Uri.TryCreate(productUrl, UriKind.Absolute, out var uri))
+            return "Unknown";
+
+        var host = uri.Host.ToLowerInvariant();
+        if (host.Contains("mvideo.ru", StringComparison.Ordinal))
+            return "M.Video";
+        if (host.Contains("eldorado.ru", StringComparison.Ordinal))
+            return "Eldorado";
+        if (host.Contains("dns-shop.ru", StringComparison.Ordinal))
+            return "DNS";
+
+        return host;
     }
 }

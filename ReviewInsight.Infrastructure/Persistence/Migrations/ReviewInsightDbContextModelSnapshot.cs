@@ -22,6 +22,42 @@ namespace ReviewInsight.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.AnalysisAspectEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AnalysisId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AspectText")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("AspectType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("MentionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NegativeMentions")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PositiveMentions")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnalysisId", "AspectText", "AspectType")
+                        .IsUnique();
+
+                    b.ToTable("analysis_aspects", (string)null);
+                });
+
             modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.CachedProductAnalysisEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -32,6 +68,9 @@ namespace ReviewInsight.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("NormalizedUrl")
                         .IsRequired()
@@ -52,15 +91,59 @@ namespace ReviewInsight.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("ProductUrl");
+
                     b.HasIndex("NormalizedUrl", "CacheKeyVersion")
                         .IsUnique();
 
                     b.ToTable("cached_product_analyses", (string)null);
+                });
+
+            modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.ProcessedReviewEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AnalysisId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Sentiment")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<double>("SentimentScore")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnalysisId", "SortOrder")
+                        .IsUnique();
+
+                    b.ToTable("processed_reviews", (string)null);
                 });
 
             modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.ProductAnalysisHistoryEntity", b =>
@@ -106,6 +189,11 @@ namespace ReviewInsight.Infrastructure.Persistence.Migrations
                     b.Property<double>("SentimentScore")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("Summary")
                         .IsRequired()
                         .HasColumnType("text");
@@ -125,6 +213,8 @@ namespace ReviewInsight.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProductUrl");
 
                     b.HasIndex("UserId", "CreatedAtUtc");
 
@@ -164,15 +254,49 @@ namespace ReviewInsight.Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.AnalysisAspectEntity", b =>
+                {
+                    b.HasOne("ReviewInsight.Infrastructure.Persistence.Entities.ProductAnalysisHistoryEntity", "Analysis")
+                        .WithMany("AnalysisAspects")
+                        .HasForeignKey("AnalysisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Analysis");
+                });
+
+            modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.ProcessedReviewEntity", b =>
+                {
+                    b.HasOne("ReviewInsight.Infrastructure.Persistence.Entities.ProductAnalysisHistoryEntity", "Analysis")
+                        .WithMany("ProcessedReviews")
+                        .HasForeignKey("AnalysisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Analysis");
+                });
+
             modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.ProductAnalysisHistoryEntity", b =>
                 {
                     b.HasOne("ReviewInsight.Infrastructure.Persistence.Entities.UserEntity", "User")
-                        .WithMany()
+                        .WithMany("ProductAnalysisHistory")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.ProductAnalysisHistoryEntity", b =>
+                {
+                    b.Navigation("AnalysisAspects");
+
+                    b.Navigation("ProcessedReviews");
+                });
+
+            modelBuilder.Entity("ReviewInsight.Infrastructure.Persistence.Entities.UserEntity", b =>
+                {
+                    b.Navigation("ProductAnalysisHistory");
                 });
 #pragma warning restore 612, 618
         }
