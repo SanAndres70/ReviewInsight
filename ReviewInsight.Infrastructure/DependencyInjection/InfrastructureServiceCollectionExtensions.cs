@@ -40,9 +40,7 @@ public static class InfrastructureServiceCollectionExtensions
             configuration.GetSection(JwtOptions.SectionName));
         services.PostConfigure<JwtOptions>(options =>
         {
-            var signingKey = Environment.GetEnvironmentVariable("REVIEWINSIGHT_JWT_SIGNING_KEY");
-            if (!string.IsNullOrWhiteSpace(signingKey))
-                options.SigningKey = signingKey;
+            JwtOptionsResolver.ApplyEnvironmentOverrides(options);
         });
 
         services.AddHttpClient<MvideoReviewsApiClient>();

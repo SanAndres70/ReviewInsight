@@ -1,8 +1,8 @@
-using ReviewInsight.Infrastructure.Options;
+using Microsoft.Extensions.Configuration;
 
-namespace SentimentApi.Infrastructure;
+namespace ReviewInsight.Infrastructure.Options;
 
-internal static class JwtOptionsResolver
+public static class JwtOptionsResolver
 {
     public static JwtOptions Build(IConfiguration configuration)
     {
@@ -10,9 +10,7 @@ internal static class JwtOptionsResolver
             .GetSection(JwtOptions.SectionName)
             .Get<JwtOptions>() ?? new JwtOptions();
 
-        var signingKey = Environment.GetEnvironmentVariable("REVIEWINSIGHT_JWT_SIGNING_KEY");
-        if (!string.IsNullOrWhiteSpace(signingKey))
-            options.SigningKey = signingKey;
+        ApplyEnvironmentOverrides(options);
 
         if (string.IsNullOrWhiteSpace(options.SigningKey)
             || options.SigningKey.StartsWith("__SET_", StringComparison.Ordinal))
@@ -22,5 +20,12 @@ internal static class JwtOptionsResolver
         }
 
         return options;
+    }
+
+    public static void ApplyEnvironmentOverrides(JwtOptions options)
+    {
+        var signingKey = Environment.GetEnvironmentVariable("REVIEWINSIGHT_JWT_SIGNING_KEY");
+        if (!string.IsNullOrWhiteSpace(signingKey))
+            options.SigningKey = signingKey;
     }
 }

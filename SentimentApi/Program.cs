@@ -1,13 +1,11 @@
 using System.Text.Json.Serialization;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using ReviewInsight.Application.DependencyInjection;
 using ReviewInsight.Infrastructure.DependencyInjection;
 using ReviewInsight.Infrastructure.Options;
-using ReviewInsight.Infrastructure.Persistence;
 using SentimentApi.Infrastructure;
 using SentimentApi.Models.DTO;
 using SentimentApi.Options;
@@ -102,27 +100,7 @@ app.MapGet(
     .WithSummary("Возвращает конфигурацию demo-клиента.")
     .Produces<ClientConfigResponse>(StatusCodes.Status200OK);
 
-app.Services.GetRequiredService<ReviewInsight.Application.Services.Interfaces.IReviewSentimentService>();
-
-using (var scope = app.Services.CreateScope())
-{
-    var databaseOptions = scope.ServiceProvider
-        .GetRequiredService<Microsoft.Extensions.Options.IOptions<DatabaseOptions>>()
-        .Value;
-
-    if (databaseOptions.ApplyMigrationsOnStartup)
-    {
-        var dbContext = scope.ServiceProvider.GetRequiredService<ReviewInsightDbContext>();
-        if (dbContext.Database.IsRelational())
-            dbContext.Database.Migrate();
-    }
-
-    if (databaseOptions.SeedDemoData)
-    {
-        var dbContext = scope.ServiceProvider.GetRequiredService<ReviewInsightDbContext>();
-        await ReviewInsightDemoDataSeeder.SeedAsync(dbContext);
-    }
-}
+await app.Services.InitializeInfrastructureAsync();
 
 app.Run();
 

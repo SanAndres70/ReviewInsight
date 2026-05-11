@@ -4,7 +4,7 @@ using ReviewInsight.Application.Exceptions;
 using ReviewInsight.Application.Models.Domain;
 using ReviewInsight.Application.Services.Interfaces;
 using ReviewInsight.Infrastructure.Persistence;
-using ReviewInsight.Infrastructure.Persistence.Entities;
+using ReviewInsight.Infrastructure.Persistence.Mappers;
 
 namespace ReviewInsight.Infrastructure.Services;
 
@@ -23,7 +23,7 @@ public sealed class UserRepository : IUserRepository
             .AsNoTracking()
             .FirstOrDefaultAsync(user => user.Email == normalizedEmail);
 
-        return entity is null ? null : Map(entity);
+        return entity is null ? null : UserEntityMapper.ToDomain(entity);
     }
 
     public async Task<UserAccount?> FindByIdAsync(Guid userId)
@@ -32,19 +32,12 @@ public sealed class UserRepository : IUserRepository
             .AsNoTracking()
             .FirstOrDefaultAsync(user => user.Id == userId);
 
-        return entity is null ? null : Map(entity);
+        return entity is null ? null : UserEntityMapper.ToDomain(entity);
     }
 
     public async Task<UserAccount> CreateAsync(UserAccount user)
     {
-        var entity = new UserEntity
-        {
-            Id = user.Id,
-            Email = user.Email,
-            DisplayName = user.DisplayName,
-            PasswordHash = user.PasswordHash,
-            CreatedAtUtc = user.CreatedAtUtc
-        };
+        var entity = UserEntityMapper.ToEntity(user);
 
         _dbContext.Users.Add(entity);
 
@@ -57,7 +50,7 @@ public sealed class UserRepository : IUserRepository
             throw new ConflictException("Пользователь с таким email уже зарегистрирован.");
         }
 
-        return Map(entity);
+        return UserEntityMapper.ToDomain(entity);
     }
 
     private static bool IsDuplicateEmailViolation(DbUpdateException exception)
@@ -73,17 +66,5 @@ public sealed class UserRepository : IUserRepository
         return exception.InnerException?.Message.Contains("users", StringComparison.OrdinalIgnoreCase) == true
                && exception.InnerException.Message.Contains("email", StringComparison.OrdinalIgnoreCase)
                && exception.InnerException.Message.Contains("unique", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static UserAccount Map(UserEntity entity)
-    {
-        return new UserAccount
-        {
-            Id = entity.Id,
-            Email = entity.Email,
-            DisplayName = entity.DisplayName,
-            PasswordHash = entity.PasswordHash,
-            CreatedAtUtc = entity.CreatedAtUtc
-        };
     }
 }
