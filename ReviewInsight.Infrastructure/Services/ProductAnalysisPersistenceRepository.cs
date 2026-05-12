@@ -6,6 +6,7 @@ using ReviewInsight.Application.Options;
 using ReviewInsight.Application.Services.Interfaces;
 using ReviewInsight.Infrastructure.Persistence;
 using ReviewInsight.Infrastructure.Persistence.Entities;
+using ReviewInsight.Infrastructure.Persistence.Mappers;
 
 namespace ReviewInsight.Infrastructure.Services;
 
@@ -108,7 +109,10 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
             CreatedAtUtc = createdAtUtc
         };
 
-        historyEntity.ProcessedReviews.AddRange(BuildProcessedReviews(historyEntity.Id, historyReport, createdAtUtc));
+        historyEntity.ProcessedReviews.AddRange(ProcessedReviewEntityMapper.ToEntities(
+            historyEntity.Id,
+            historyReport.Reviews,
+            createdAtUtc));
         historyEntity.AnalysisAspects.AddRange(BuildAnalysisAspects(historyEntity.Id, historyReport));
 
         _dbContext.ProductAnalysisHistory.Add(historyEntity);
@@ -296,25 +300,6 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
                     .ToList()
             }
         };
-    }
-
-    private static IReadOnlyCollection<ProcessedReviewEntity> BuildProcessedReviews(
-        Guid analysisId,
-        ProductAnalysisReport report,
-        DateTime createdAtUtc)
-    {
-        return report.Reviews
-            .Select((review, index) => new ProcessedReviewEntity
-            {
-                Id = Guid.NewGuid(),
-                AnalysisId = analysisId,
-                SortOrder = index + 1,
-                Text = review.Text,
-                Sentiment = review.Sentiment.ToString(),
-                SentimentScore = review.Probability,
-                CreatedAtUtc = createdAtUtc
-            })
-            .ToList();
     }
 
     private static IReadOnlyCollection<AnalysisAspectEntity> BuildAnalysisAspects(
