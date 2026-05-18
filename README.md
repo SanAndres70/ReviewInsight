@@ -1,624 +1,310 @@
-# ReviewInsight Backend
+# ReviewInsight Frontend
 
 ## Цель работы
-Цель работы — разработать backend-приложение на C# / .NET 8 Web API, которое анализирует отзывы о товаре по ссылке на страницу товара и возвращает структурированную оценку пользовательского мнения.
+Цель работы — разработать frontend-приложение на React / TypeScript / Vite для сервиса ReviewInsight, которое позволяет пользователю авторизоваться, отправить ссылку на товар, получить структурированный анализ отзывов и работать с историей прошлых анализов.
+
+Frontend является отдельным SPA-проектом внутри текущего репозитория и взаимодействует с backend только через HTTP API. Код backend-проектов, DTO-сборки и серверные классы во frontend не импортируются.
 
 Проект объединяет:
-- получение реальных отзывов из внешних источников по URL товара;
-- анализ тональности отзывов через ML.NET или ONNX-модель;
-- выделение плюсов, минусов и спорных аспектов товара;
-- генерацию итогового текстового резюме;
-- JWT-аутентификацию пользователей;
-- сохранение пользователей, кэша анализа и истории запросов в PostgreSQL.
+- публичный стартовый экран;
+- регистрацию и вход пользователя;
+- хранение JWT-сессии на стороне клиента;
+- запуск анализа товара по URL;
+- отображение summary, оценки, аспектов, отзывов и наличия в магазинах;
+- список истории анализов текущего пользователя;
+- детальную карточку сохраненного отчета;
+- повторный запуск анализа из истории;
+- удаление одной записи или очистку истории.
 
-Главная идея backend-части — не работа с заранее подготовленным JSON-файлом, а анализ реальных отзывов по ссылке на товар. JSON-источники и sample-файлы остаются вспомогательными для отладки и тестов.
+Главная идея frontend-части — дать пользователю полноценный интерфейс для уже существующего backend API, а не отдельную демо-страницу или статический mock.
+
+## Технологии
+- React 19
+- TypeScript
+- Vite
+- React Router
+- TanStack Query
+- ESLint
+- CSS без отдельного UI framework
+
+## Структура frontend
+
+```text
+ReviewInsight.Frontend
+├── package.json
+├── vite.config.ts
+├── eslint.config.js
+├── index.html
+├── public
+│   ├── favicon.svg
+│   └── icons.svg
+└── src
+    ├── App.tsx
+    ├── main.tsx
+    ├── app
+    │   ├── providers
+    │   └── router
+    ├── features
+    │   ├── analyze
+    │   ├── auth
+    │   └── history
+    ├── pages
+    │   ├── analyze
+    │   ├── auth
+    │   └── history
+    └── shared
+        ├── api
+        ├── config
+        ├── lib
+        ├── styles
+        ├── types
+        └── ui
+```
 
 ## Краткое описание функций
 
-`Program.cs`
-Точка входа в Web API. Загружает конфигурацию из `appsettings.json` и опционального `appsettings.Local.json`, регистрирует Application и Infrastructure слои, настраивает JWT Bearer authentication, Swagger, глобальную обработку ошибок, статические файлы и HTTP endpoints. При запуске может применить EF Core migrations и заполнить demo-данные, если это включено в секции `Database`.
+`main.tsx`
+Точка входа frontend-приложения. Подключает React, общий CSS и корневой компонент `App`.
 
-`AddApplication(...)`
-Регистрирует сервисы Application-слоя: `IAuthService`, `IProductAnalysisService`, `IAspectExtractionService`, rule-based summary generator, memory cache и настройки `AnalysisCacheOptions`.
+`App.tsx`
+Подключает общие providers приложения и маршрутизацию.
 
-`AddInfrastructure(...)`
-Регистрирует PostgreSQL `ReviewInsightDbContext`, репозитории, внешние клиенты, источники отзывов, JWT/token/hash сервисы, нормализатор URL, sentiment providers и summary providers. Выбор ML.NET / ONNX и RuleBased / Ollama выполняется через factory-регистрации по конфигурации.
+`AppProviders`
+Оборачивает приложение в `QueryClientProvider`, `BrowserRouter` и `AuthProvider`. Здесь задается общий клиент TanStack Query для серверного состояния.
 
-`ProductController.Analyze(...)`
-Endpoint `POST /api/product/analyze-by-url`. Проверяет JWT, валидирует URL, преобразует DTO в domain request, добавляет `UserId` из токена и запускает анализ товара через `IProductAnalysisService`.
+`AppRouter`
+Описывает маршруты SPA:
+- `/welcome` — публичный стартовый экран;
+- `/login` — вход;
+- `/register` — регистрация;
+- `/analyze` — запуск анализа товара;
+- `/history` — список истории;
+- `/history/:historyEntryId` — детальный сохраненный отчет;
+- `/stores-map` — экран списка магазинов.
 
-`ProductController.GetHistory(...)`
-Endpoint `GET /api/product/history`. Возвращает страницу истории анализов текущего пользователя с фильтром по названию товара, сортировкой, `skip` и `take`.
+Также содержит `ProtectedLayout`, который закрывает рабочие экраны от неавторизованных пользователей, и `PublicOnlyRoute`, который перенаправляет авторизованного пользователя с login/register на `/analyze`.
 
-`ProductController.GetHistoryReport(...)`
-Endpoint `GET /api/product/history/{historyEntryId}`. Возвращает сохраненный полный отчет анализа из истории пользователя.
+`AuthProvider`
+Хранит состояние текущей сессии: JWT access token, профиль пользователя, признак завершенной проверки авторизации. При старте читает токен из storage и проверяет пользователя через `GET /api/auth/me`.
 
-`ProductController.DeleteHistoryEntry(...)`
-Endpoint `DELETE /api/product/history/{historyEntryId}`. Удаляет одну запись истории текущего пользователя.
+`useAuth`
+Hook для доступа к auth-состоянию из страниц и компонентов.
 
-`ProductController.ClearHistory(...)`
-Endpoint `DELETE /api/product/history`. Очищает историю пользователя полностью или только записи, подходящие под фильтр `productName`.
+`LandingPage`
+Публичный экран `/welcome`. Показывает стартовое позиционирование ReviewInsight и ведет пользователя к входу или регистрации.
 
-`ProductController.ReanalyzeHistoryEntry(...)`
-Endpoint `POST /api/product/history/{historyEntryId}/reanalyze`. Берет URL из записи истории и запускает новый анализ с `ForceRefresh = true`, обходя кэш.
+`LoginPage`
+Форма входа. Отправляет `POST /api/auth/login`, сохраняет JWT и переводит пользователя в рабочую часть приложения.
 
-`AuthController.Register(...)`
-Endpoint `POST /api/auth/register`. Регистрирует пользователя, валидирует email, имя и пароль, хэширует пароль, сохраняет пользователя в PostgreSQL и возвращает JWT.
+`RegisterPage`
+Форма регистрации. Отправляет `POST /api/auth/register`, сохраняет JWT и переводит пользователя в рабочую часть приложения.
 
-`AuthController.Login(...)`
-Endpoint `POST /api/auth/login`. Проверяет email и пароль, после успешной авторизации возвращает JWT и профиль пользователя.
+`AppShell`
+Общий layout авторизованной части: боковая навигация, пункты `Анализ` и `История`, данные текущего пользователя и кнопка выхода.
 
-`AuthController.Me(...)`
-Endpoint `GET /api/auth/me`. По JWT возвращает профиль текущего пользователя.
+`AnalyzePage`
+Главный рабочий экран. Получает client config, принимает ссылку на товар, запускает `POST /api/product/analyze-by-url`, показывает loading/error/empty состояния и передает результат в `AnalysisReport`.
 
-`ProductAnalysisService.AnalyzeByUrlAsync(...)`
-Главный метод бизнес-логики анализа. Нормализует URL, проверяет memory cache и persistent cache, получает отзывы из подходящего источника, анализирует тональность каждого текстового отзыва, считает положительные / отрицательные / неопределенные отзывы, выделяет аспекты, генерирует summary, сохраняет результат в кэш и добавляет запись в историю пользователя.
+`AnalysisReport`
+Отрисовывает полный отчет анализа:
+- товар, URL и изображение;
+- оценку настроения;
+- количество найденных и обработанных отзывов;
+- summary;
+- статус результата: новый анализ, кэш, история или повторный анализ;
+- плюсы, минусы и спорные темы;
+- детальный разбор по аспектам;
+- отзывы в выборке;
+- наличие в магазинах.
 
-`ProductAnalysisService.GetHistoryAsync(...)`
-Возвращает историю анализов пользователя с нормализацией параметров пагинации и сортировки.
+Компонент не показывает пустые секции, если backend не вернул для них данные.
 
-`ProductAnalysisService.GetHistoryReportAsync(...)`
-Возвращает сохраненный отчет из истории и помечает его `CacheStatus = History`.
+`StoreMapPage`
+Отдельный экран доступных магазинов для выбранного товара. Если ключ Yandex Maps не задан, экран показывает список магазинов без пустой панели карты.
 
-`ProductAnalysisService.DeleteHistoryEntryAsync(...)`
-Удаляет одну запись истории. Если запись не найдена, выбрасывает `KeyNotFoundException`.
+`StoreMap`
+Показывает магазины, ссылки на карты и, при наличии ключа Yandex Maps, может отрисовать карту. Данные магазинов нормализуются для читаемого отображения: `SHOP` превращается в `Самовывоз`, пустые адреса не выводятся.
 
-`ProductAnalysisService.ClearHistoryAsync(...)`
-Удаляет все записи истории пользователя или записи по фильтру названия товара.
+`HistoryListPage`
+Экран истории анализов. Загружает `GET /api/product/history`, поддерживает фильтр по названию товара, сортировку, пагинацию, повторный запуск анализа, удаление одной записи и очистку истории.
 
-`ProductAnalysisService.ReanalyzeFromHistoryAsync(...)`
-Повторно анализирует товар из истории, используя исходный URL и принудительное обновление.
+`HistoryCard`
+Карточка одной записи истории: название товара, summary, дата, оценка, количество отзывов, магазины и действия.
 
-`AuthService.RegisterAsync(...)`
-Нормализует и валидирует email, display name и password. Проверяет уникальность email, создает пользователя, хэширует пароль и возвращает `AuthResult` с JWT.
+`HistoryDetailPage`
+Детальный экран сохраненного отчета. Загружает `GET /api/product/history/{historyEntryId}`, показывает `AnalysisReport`, позволяет удалить запись или повторно запустить анализ по этой же ссылке.
 
-`AuthService.LoginAsync(...)`
-Нормализует email, проверяет пароль через `IPasswordHashService` и возвращает JWT при успешном входе.
+`apiClient`
+Типизированная обертка над HTTP endpoints backend. Содержит методы auth, анализа, истории и client config.
 
-`ReviewSourceRouterService.GetReviewsByUrlAsync(...)`
-Определяет источник отзывов по домену URL. Для `mvideo.ru` использует `MvideoReviewSourceService`, для `eldorado.ru` — `EldoradoReviewSourceService`, остальные домены возвращают ошибку `404`.
+`requestJson`
+Низкоуровневая функция HTTP-запросов. Добавляет JSON headers, JWT Bearer token при необходимости, парсит JSON и преобразует ошибки API в читаемые сообщения.
 
-`MvideoReviewSourceService.GetReviewsByUrlAsync(...)`
-Получает отзывы М.Видео. Основной путь — внутренний BFF API М.Видео, fallback — Playwright/HTML-парсинг при необходимости. Из результата формируется `ProductReviewSet`: название товара, URL, изображение, общее количество отзывов, текстовые отзывы и доступность в магазинах.
+`types/api.ts`
+Frontend-типы контрактов backend API: auth DTO, профиль пользователя, результат анализа, история, магазины и client config.
 
-`MvideoReviewsApiClient`
-HTTP-клиент для BFF API М.Видео. Запрашивает отзывы по `productId`, обрабатывает страницы результатов и различает статусы: отсутствие отзывов, блокировку источника, timeout и upstream-ошибки.
+`format.ts`
+Форматирование оценки и процентов. Процент нормализуется, чтобы значения вида `1` отображались как `100%`, а не `10000%`.
 
-`MvideoStoreAvailabilityClient`
-Получает данные о наличии товара в магазинах М.Видео, если это включено в конфигурации.
+`stores.ts`
+Форматирование данных магазинов: название магазина, тип доступности, дата самовывоза.
 
-`EldoradoReviewSourceService`
-Источник для `eldorado.ru`. На текущий момент сайт блокируется antibot-защитой, поэтому backend явно возвращает ошибку внешнего источника.
+`global.css`
+Общие стили приложения: layout, auth-экраны, форма анализа, карточки отчета, история, магазины, адаптация под мобильные экраны.
 
-`MlNetReviewSentimentService`
-ML.NET-реализация анализа тональности отзыва. Используется по умолчанию при `SentimentModel:Provider = MlNet`.
+## Используемые backend endpoints
 
-`OnnxReviewSentimentService`
-ONNX Runtime-реализация анализа тональности. Использует `RubertTokenizerService` и файлы модели из `SentimentApi/Data/OnnxSentiment`.
+### Client config
 
-`RuleBasedAspectExtractionService.Extract(...)`
-Выделяет аспекты товара из проанализированных отзывов: плюсы, минусы, спорные характеристики и детальные aspect insights с количеством положительных и отрицательных упоминаний.
+`GET /api/client-config`
+Возвращает настройки UI, включая наличие ключа Yandex Maps и лимит магазинов на карте.
 
-`RuleBasedSummaryGenerationService.GenerateAsync(...)`
-Формирует локальное rule-based резюме анализа, если LLM-провайдер не включен.
-
-`OllamaSummaryGenerationService.GenerateAsync(...)`
-Генерирует summary через локальный LLM endpoint Ollama / DeepSeek. Если результат слишком короткий или слабый, выполняется повторная попытка; при неудаче используется rule-based fallback.
-
-`ProductAnalysisPersistenceRepository`
-Работает с PostgreSQL: сохраняет persistent cache, получает кэшированные отчеты, добавляет историю пользователя, возвращает страницы истории, детали истории, удаляет записи и очищает историю.
-
-`UserRepository`
-Работает с таблицей пользователей: поиск по email, поиск по id и создание пользователя.
-
-`GlobalExceptionHandler`
-Единая обработка исключений. Преобразует исключения в `ProblemDetails` с HTTP-статусами: `400`, `401`, `404`, `409`, `502`, `504`, `500`.
-
-## Выбранные внешние API и источники данных
-
-### М.Видео Reviews BFF API
-Основной рабочий источник отзывов — внутренний API М.Видео:
-
-```text
-GET https://www.mvideo.ru/bff/reviews/aplaut?context=product&contextId={productId}&filter=&sort=helpfulness:desc&page={page}&perPage=20
-```
-
-`productId` извлекается из ссылки на товар через `MvideoUrlHelper`. Backend получает страницы отзывов, анализирует только текстовые отзывы и учитывает, что на странице могут быть rating-only записи без текста.
-
-Важная семантика:
-- `totalReviews` — все найденные записи отзывов, включая отзывы без текста;
-- `processedReviewsCount` — только текстовые отзывы, которые реально прошли анализ;
-- `reviews[]` — только обработанные текстовые отзывы.
-
-### Ollama / DeepSeek API
-Для генерации расширенного summary может использоваться локальный LLM endpoint:
-
-```text
-POST http://localhost:11434/api/generate
-```
-
-Настройки задаются в секции `SummaryGeneration`: `Provider`, `Endpoint`, `Model`, `TimeoutSeconds`, `MaxAspectInsights`, `MaxReviewSnippets`.
-
-### PostgreSQL
-PostgreSQL используется как основное постоянное хранилище backend-части:
-- пользователи;
-- история анализов;
-- persistent cache результатов анализа;
-- обработанные отзывы;
-- извлеченные аспекты.
-
-## Инструкция запуска backend
-
-1. Подготовить окружение
-
-Нужно установить:
-- .NET SDK 8;
-- PostgreSQL;
-- зависимости NuGet проекта;
-- опционально Ollama / DeepSeek для LLM-summary;
-- опционально Playwright browsers для fallback-парсинга.
-
-2. Настроить PostgreSQL и JWT
-
-Можно использовать переменные окружения:
-
-```bash
-export REVIEWINSIGHT_DB_CONNECTION="Host=localhost;Port=5432;Database=reviewinsight_db;Username=postgres;Password=postgres"
-export REVIEWINSIGHT_JWT_SIGNING_KEY="длинный_секретный_ключ_для_JWT_минимум_32_символа"
-```
-
-Или создать `SentimentApi/appsettings.Local.json`.
-
-Пример:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Host=localhost;Port=5432;Database=reviewinsight_db;Username=postgres;Password=postgres"
-  },
-  "Jwt": {
-    "Issuer": "ReviewInsight",
-    "Audience": "ReviewInsight.Client",
-    "SigningKey": "длинный_секретный_ключ_для_JWT_минимум_32_символа",
-    "AccessTokenLifetimeMinutes": 120
-  },
-  "Database": {
-    "ApplyMigrationsOnStartup": true,
-    "SeedDemoData": false
-  },
-  "SentimentModel": {
-    "Provider": "MlNet"
-  },
-  "SummaryGeneration": {
-    "Provider": "RuleBased"
-  }
-}
-```
-
-3. Восстановить зависимости и собрать решение
-
-```bash
-dotnet restore ReviewInsight.sln
-dotnet build ReviewInsight.sln /p:UseAppHost=false
-```
-
-4. Применить миграции
-
-Если `Database:ApplyMigrationsOnStartup = true`, миграции применятся при запуске API.
-
-Также можно применить их вручную:
-
-```bash
-dotnet ef database update --project ReviewInsight.Infrastructure --startup-project SentimentApi
-```
-
-5. Запустить API
-
-Надежный локальный запуск:
-
-```bash
-cd SentimentApi
-dotnet bin/Debug/net8.0/SentimentApi.dll
-```
-
-После запуска:
-- `GET /` возвращает `ReviewInsight API is running`;
-- Swagger доступен в Development окружении;
-- защищенные endpoints требуют заголовок `Authorization: Bearer <token>`.
-
-## Описание HTTP endpoints
-
-### Auth endpoints
+### Auth
 
 `POST /api/auth/register`
 Регистрация пользователя.
 
-Тело запроса:
-
 ```json
 {
   "email": "user@example.com",
-  "password": "Password123",
+  "password": "password123",
   "displayName": "User"
 }
 ```
 
-Ответ содержит `accessToken`, `expiresAtUtc` и объект `user`.
-
 `POST /api/auth/login`
-Авторизация пользователя.
-
-Тело запроса:
+Вход пользователя.
 
 ```json
 {
   "email": "user@example.com",
-  "password": "Password123"
+  "password": "password123"
 }
 ```
 
 `GET /api/auth/me`
-Возвращает профиль текущего пользователя. Требует JWT.
+Получение текущего пользователя по JWT.
 
-### Product analysis endpoints
+### Product analysis
 
 `POST /api/product/analyze-by-url`
-Запускает анализ товара по ссылке. Требует JWT.
-
-Тело запроса:
+Запуск анализа товара по ссылке.
 
 ```json
 {
-  "url": "https://www.mvideo.ru/products/...",
+  "url": "https://www.mvideo.ru/products/example/reviews",
   "forceRefresh": false
 }
 ```
 
-Ключевые поля ответа:
-- `productName` — название товара;
-- `productImageUrl` — изображение товара, если найдено;
-- `url` — URL товара;
-- `totalReviews` — все найденные записи отзывов;
-- `processedReviewsCount` — количество текстовых отзывов, прошедших анализ;
-- `positiveCount`, `negativeCount`, `uncertainCount` — распределение тональности;
-- `sentimentScore` — процент положительных отзывов среди обработанных;
-- `pros`, `cons`, `controversial` — краткие списки аспектов;
-- `aspectInsights` — детальная статистика по аспектам;
-- `summary` — итоговое резюме;
-- `summarySource` — источник summary;
-- `cacheStatus` — `Miss`, `Hit`, `Bypass` или `History`;
-- `stores` — данные о доступности в магазинах;
-- `reviews` — обработанные текстовые отзывы с тональностью.
+Frontend отправляет этот запрос только с Bearer token.
+
+### History
 
 `GET /api/product/history`
-Возвращает историю анализов текущего пользователя. Требует JWT.
-
-Query-параметры:
-- `productName` — фильтр по названию товара;
-- `sortBy` — `createdAtUtc`, `sentimentScore`, `productName`;
-- `descending` — направление сортировки;
-- `skip` — сколько записей пропустить;
-- `take` — сколько записей вернуть.
+Получение страницы истории. Поддерживаются параметры:
+- `productName`;
+- `sortBy`;
+- `descending`;
+- `skip`;
+- `take`.
 
 `GET /api/product/history/{historyEntryId}`
-Возвращает полный отчет из истории. Требует JWT.
+Получение полного сохраненного отчета.
 
 `DELETE /api/product/history/{historyEntryId}`
-Удаляет одну запись истории. Требует JWT.
+Удаление одной записи истории.
 
 `DELETE /api/product/history`
-Очищает историю текущего пользователя. Если передан `productName`, удаляет только записи по фильтру.
+Очистка истории полностью или по фильтру `productName`.
 
 `POST /api/product/history/{historyEntryId}/reanalyze`
-Повторно анализирует товар из истории с обходом кэша. Требует JWT.
-
-### Client config endpoint
-
-`GET /api/client-config`
-Возвращает backend-конфигурацию, нужную клиентскому UI, например наличие Yandex Maps API key и лимит магазинов на карте.
-
-## Схема данных
-
-### PostgreSQL: пользователи
-
-Для хранения пользователей используется `UserEntity`.
-
-```csharp
-public sealed class UserEntity
-{
-    public Guid Id { get; set; }
-    public string Email { get; set; }
-    public string DisplayName { get; set; }
-    public string PasswordHash { get; set; }
-    public DateTime CreatedAtUtc { get; set; }
-}
-```
-
-Таблица нужна для регистрации, входа, проверки JWT-профиля и связи пользователя с историей анализов.
-
-### PostgreSQL: persistent cache анализа
-
-Для кэша используется `CachedProductAnalysisEntity`.
-
-```csharp
-public sealed class CachedProductAnalysisEntity
-{
-    public Guid Id { get; set; }
-    public string NormalizedUrl { get; set; }
-    public string CacheKeyVersion { get; set; }
-    public string ProductName { get; set; }
-    public string ProductUrl { get; set; }
-    public string Source { get; set; }
-    public string ReportJson { get; set; }
-    public DateTime UpdatedAtUtc { get; set; }
-    public DateTime ExpiresAtUtc { get; set; }
-}
-```
-
-Кэш позволяет повторно использовать результат анализа между запусками API. TTL задается через `AnalysisCache:AbsoluteExpirationMinutes`.
-
-### PostgreSQL: история анализов
-
-Для истории пользователя используется `ProductAnalysisHistoryEntity`.
-
-```csharp
-public sealed class ProductAnalysisHistoryEntity
-{
-    public Guid Id { get; set; }
-    public Guid UserId { get; set; }
-    public string NormalizedUrl { get; set; }
-    public string ProductName { get; set; }
-    public string ProductUrl { get; set; }
-    public string Source { get; set; }
-    public string ReportJson { get; set; }
-    public string Summary { get; set; }
-    public string SummarySource { get; set; }
-    public double SentimentScore { get; set; }
-    public int TotalReviews { get; set; }
-    public int ProcessedReviewsCount { get; set; }
-    public int PositiveCount { get; set; }
-    public int NegativeCount { get; set; }
-    public int UncertainCount { get; set; }
-    public int AvailableStoresCount { get; set; }
-    public DateTime CreatedAtUtc { get; set; }
-}
-```
-
-История хранит краткие поля для списка и полный `ReportJson` для детального просмотра.
-
-### PostgreSQL: обработанные отзывы
-
-Для сохранения обработанных отзывов используется `ProcessedReviewEntity`.
-
-```csharp
-public sealed class ProcessedReviewEntity
-{
-    public Guid Id { get; set; }
-    public Guid AnalysisId { get; set; }
-    public int SortOrder { get; set; }
-    public string Text { get; set; }
-    public string Sentiment { get; set; }
-    public double SentimentScore { get; set; }
-    public DateTime CreatedAtUtc { get; set; }
-}
-```
-
-### PostgreSQL: аспекты анализа
-
-Для сохранения аспектов используется `AnalysisAspectEntity`.
-
-```csharp
-public sealed class AnalysisAspectEntity
-{
-    public Guid Id { get; set; }
-    public Guid AnalysisId { get; set; }
-    public string AspectText { get; set; }
-    public string AspectType { get; set; }
-    public int MentionCount { get; set; }
-    public int PositiveMentions { get; set; }
-    public int NegativeMentions { get; set; }
-}
-```
-
-### DTO результата анализа
-
-Основной ответ API формируется через `ProductAnalysisResult`.
-
-```csharp
-public class ProductAnalysisResult
-{
-    public string ProductName { get; set; }
-    public string? ProductImageUrl { get; set; }
-    public string Url { get; set; }
-    public int TotalReviews { get; set; }
-    public int ProcessedReviewsCount { get; set; }
-    public int PositiveCount { get; set; }
-    public int NegativeCount { get; set; }
-    public int UncertainCount { get; set; }
-    public double SentimentScore { get; set; }
-    public List<string> Pros { get; set; }
-    public List<string> Cons { get; set; }
-    public List<string> Controversial { get; set; }
-    public List<ProductAspectInsightDto> AspectInsights { get; set; }
-    public string Summary { get; set; }
-    public string SummarySource { get; set; }
-    public string CacheStatus { get; set; }
-    public int AvailableStoresCount { get; set; }
-    public List<StoreAvailabilityDto> Stores { get; set; }
-    public List<AnalyzedReviewDto> Reviews { get; set; }
-}
-```
-
-## Примеры пользовательских сценариев
-
-Сценарий 1. Регистрация пользователя
-Пользователь отправляет `POST /api/auth/register` с email, паролем и именем. `AuthService` валидирует данные, проверяет уникальность email, хэширует пароль, сохраняет пользователя в PostgreSQL и возвращает JWT.
-
-Сценарий 2. Авторизация пользователя
-Пользователь отправляет `POST /api/auth/login`. Backend находит пользователя по email, проверяет пароль и возвращает JWT. Далее клиент передает токен в `Authorization: Bearer <token>`.
-
-Сценарий 3. Анализ товара по ссылке М.Видео
-Пользователь отправляет `POST /api/product/analyze-by-url` с URL товара. `ProductAnalysisService` нормализует URL, проверяет кэш, через `ReviewSourceRouterService` выбирает М.Видео-источник, получает реальные отзывы, анализирует тональность, выделяет аспекты, генерирует summary, сохраняет результат в кэш и историю.
-
-Сценарий 4. Повторный запрос того же товара
-Если анализ уже есть в memory cache или PostgreSQL cache и `forceRefresh = false`, backend возвращает результат с `cacheStatus = Hit`. Новая запись истории при cache hit не создается.
-
-Сценарий 5. Принудительное обновление анализа
-Пользователь отправляет `forceRefresh = true` или вызывает reanalyze из истории. Backend обходит кэш, заново получает отзывы из источника, пересчитывает анализ и сохраняет новый результат.
-
-Сценарий 6. Просмотр истории
-Пользователь вызывает `GET /api/product/history`. Backend возвращает список сохраненных анализов текущего пользователя с пагинацией, сортировкой и фильтром по названию.
-
-Сценарий 7. Просмотр детального отчета из истории
-Пользователь вызывает `GET /api/product/history/{id}`. Backend достает сохраненный `ReportJson`, возвращает полный отчет и устанавливает `cacheStatus = History`.
-
-Сценарий 8. Удаление истории
-Пользователь вызывает `DELETE /api/product/history/{id}` для одной записи или `DELETE /api/product/history` для очистки истории. Backend удаляет только данные текущего пользователя.
-
-## Что именно извлекается из внешнего источника
-
-Для М.Видео backend извлекает:
-- идентификатор товара из URL;
-- название товара;
-- изображение товара, если оно доступно;
-- список отзывов;
-- общее количество записей отзывов;
-- текстовые отзывы для анализа;
-- данные о доступности товара в магазинах, если включена опция `MvideoStoreAvailability:Enabled`.
-
-Правила обработки:
-- URL должен быть абсолютным;
-- поддерживаются домены `mvideo.ru` и частично `eldorado.ru`;
-- неподдержанный домен возвращает `404`;
-- блокировка или ошибка внешнего источника возвращает `502`;
-- timeout внешнего источника возвращает `504`;
-- отзывы без текста учитываются в `totalReviews`, но не попадают в `reviews[]`;
-- анализ тональности выполняется только для текстовых отзывов;
-- fallback Playwright не сохраняет debug-файлы, пока `MvideoReviewDebug:SaveArtifactsOnNoReviews` не включен.
-
-## Конфигурация backend
-
-Основные секции `appsettings.json`:
-
-`ConnectionStrings:DefaultConnection`
-Строка подключения к PostgreSQL.
-
-`Jwt`
-Настройки JWT: issuer, audience, signing key и время жизни access token.
-
-`SentimentModel`
-Выбор sentiment provider:
-- `MlNet` — ML.NET модель;
-- `Onnx` — ONNX Runtime модель.
-
-`SummaryGeneration`
-Выбор summary provider:
-- `RuleBased` — локальная генерация без LLM;
-- `LocalLlm`, `Ollama`, `DeepSeek` — генерация через `OllamaSummaryGenerationService`.
-
-`AnalysisCache`
-Включение кэша, TTL и версия ключа кэша.
-
-`Database`
-Автоматическое применение миграций и заполнение demo-данных.
-
-`MvideoStoreAvailability`
-Включение и TTL получения доступности товара в магазинах.
-
-`MvideoReviewDebug`
-Настройка сохранения debug artifacts при проблемах с отзывами.
-
-## Обработка ошибок
-
-Глобальная обработка ошибок реализована в `GlobalExceptionHandler`.
-
-Соответствие исключений и HTTP-статусов:
-- `ArgumentException` → `400 Bad Request`;
-- `AuthenticationException` → `401 Unauthorized`;
-- `UnauthorizedAccessException` → `401 Unauthorized`;
-- `ConflictException` → `409 Conflict`;
-- unique constraint violation в PostgreSQL → `409 Conflict`;
-- `KeyNotFoundException` → `404 Not Found`;
-- `HttpRequestException` → `502 Bad Gateway`;
-- `TaskCanceledException` → `504 Gateway Timeout`;
-- `FileNotFoundException` → `500 Internal Server Error`;
-- `InvalidOperationException` → `500 Internal Server Error`;
-- `DbUpdateException` → `500 Internal Server Error`.
-
-Ответы ошибок возвращаются в формате `ProblemDetails`.
-
-## Структура backend-проекта
-
-`SentimentApi/Program.cs` — запуск Web API, middleware, Swagger, JWT, endpoints и миграции.
-
-`SentimentApi/Controllers/AuthController.cs` — HTTP endpoints регистрации, входа и профиля пользователя.
-
-`SentimentApi/Controllers/ProductController.cs` — HTTP endpoints анализа товара и истории.
-
-`SentimentApi/Mappers` — преобразование domain models в DTO и обратно.
-
-`SentimentApi/Models/DTO` — внешние контракты API.
-
-`SentimentApi/Infrastructure/GlobalExceptionHandler.cs` — единая обработка ошибок.
-
-`ReviewInsight.Application/Services/ProductAnalysisService.cs` — основная бизнес-логика анализа товара.
-
-`ReviewInsight.Application/Services/AuthService.cs` — бизнес-логика регистрации и авторизации.
-
-`ReviewInsight.Application/Services/RuleBasedAspectExtractionService.cs` — выделение аспектов товара.
-
-`ReviewInsight.Application/Services/RuleBasedSummaryGenerationService.cs` — fallback summary без LLM.
-
-`ReviewInsight.Application/Models/Domain` — domain-модели анализа, отзывов, истории, пользователей и авторизации.
-
-`ReviewInsight.Application/Services/Interfaces` — интерфейсы Application-слоя.
-
-`ReviewInsight.Infrastructure/DependencyInjection/InfrastructureServiceCollectionExtensions.cs` — регистрация инфраструктурных зависимостей.
-
-`ReviewInsight.Infrastructure/Persistence/ReviewInsightDbContext.cs` — EF Core контекст PostgreSQL.
-
-`ReviewInsight.Infrastructure/Persistence/Entities` — database entities.
-
-`ReviewInsight.Infrastructure/Persistence/Migrations` — EF Core migrations.
-
-`ReviewInsight.Infrastructure/Services/MvideoReviewSourceService.cs` — основной источник отзывов М.Видео.
-
-`ReviewInsight.Infrastructure/Services/MvideoReviewsApiClient.cs` — HTTP-клиент BFF API отзывов М.Видео.
-
-`ReviewInsight.Infrastructure/Services/MvideoPlaywrightReviewSourceService.cs` — fallback через Playwright.
-
-`ReviewInsight.Infrastructure/Services/EldoradoReviewSourceService.cs` — обработка ссылок Эльдорадо.
-
-`ReviewInsight.Infrastructure/Services/ReviewSourceRouterService.cs` — выбор источника по домену URL.
-
-`ReviewInsight.Infrastructure/Services/MlNetReviewSentimentService.cs` — ML.NET sentiment provider.
-
-`ReviewInsight.Infrastructure/Services/OnnxReviewSentimentService.cs` — ONNX sentiment provider.
-
-`ReviewInsight.Infrastructure/Services/OllamaSummaryGenerationService.cs` — LLM summary provider.
-
-`ReviewInsight.Infrastructure/Services/ProductAnalysisPersistenceRepository.cs` — кэш и история анализа в PostgreSQL.
-
-`ReviewInsight.Infrastructure/Services/UserRepository.cs` — работа с пользователями в PostgreSQL.
-
-`SentimentModelTrainer` — отдельный проект для обучения и экспорта ML/ONNX модели, не импортируется в API.
-
-## Проверка backend
-
-Базовая проверка:
+Повторный анализ товара из истории.
+
+## Состояния интерфейса
+
+Frontend обрабатывает:
+- неавторизованного пользователя;
+- загрузку проверки сессии;
+- загрузку анализа;
+- пустую историю;
+- отсутствие отчета;
+- ошибки регистрации и входа;
+- ошибки валидации URL;
+- отсутствие отзывов;
+- недоступность внешнего источника;
+- timeout backend;
+- повторный результат из истории;
+- кэшированный результат;
+- отсутствие магазинов;
+- отсутствие Yandex Maps API key.
+
+## Инструкция запуска frontend
+
+1. Установить зависимости.
 
 ```bash
-dotnet test ReviewInsight.sln
+cd ReviewInsight.Frontend
+npm install
 ```
 
-Ручной smoke test:
+2. Запустить backend.
 
-1. Запустить PostgreSQL.
-2. Настроить `appsettings.Local.json` или переменные окружения.
-3. Собрать backend.
-4. Запустить `SentimentApi`.
-5. Проверить `GET /`.
-6. Зарегистрировать пользователя через `POST /api/auth/register`.
-7. Вызвать `GET /api/auth/me` с JWT.
-8. Вызвать `POST /api/product/analyze-by-url` с ссылкой М.Видео.
-9. Проверить `GET /api/product/history`.
+Надежный локальный запуск backend:
+
+```bash
+dotnet build ReviewInsight.sln /p:UseAppHost=false
+cd SentimentApi
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5211 dotnet bin/Debug/net8.0/SentimentApi.dll
+```
+
+3. Запустить frontend.
+
+```bash
+cd ReviewInsight.Frontend
+npm run dev:local
+```
+
+Локальный адрес frontend:
+
+```text
+http://127.0.0.1:5173/
+```
+
+4. Открыть приложение.
+
+Если пользователь не авторизован, `/` перенаправит на `/welcome`.
+После входа `/` перенаправит на `/analyze`.
+
+## Проверка качества
+
+Сборка frontend:
+
+```bash
+cd ReviewInsight.Frontend
+npm run build
+```
+
+Линтер:
+
+```bash
+cd ReviewInsight.Frontend
+npm run lint
+```
+
+Ожидаемый результат:
+- TypeScript компилируется без ошибок;
+- Vite собирает production bundle;
+- ESLint не возвращает ошибок.
+
+## Важные ограничения
+
+- Frontend не содержит backend-логики анализа.
+- Frontend не импортирует C# DTO или backend assemblies.
+- Все данные приходят через HTTP API.
+- История и повторный анализ требуют JWT.
+- М.Видео является основным рабочим источником данных на стороне backend.
+- Если backend не запущен, auth, анализ, история и магазины работать не будут.
+- Если backend вернул пустые секции отчета, frontend не показывает пустые панели.
+- Если повторная ссылка уже есть в истории пользователя, backend может вернуть `cacheStatus = History`, а frontend показывает это как `Взято из истории`.
+
