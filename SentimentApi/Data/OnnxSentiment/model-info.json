@@ -1,0 +1,17 @@
+{
+  "modelId": "sismetanin/rubert-ru-sentiment-rureviews",
+  "downloadedAt": "2026-04-21T08:21:32.008021Z",
+  "onnxPath": "/Users/popovandrej/Desktop/ITServer/ReviewInsight/SentimentApi/Data/OnnxSentiment/model.onnx",
+  "tokenizerPath": "/Users/popovandrej/Desktop/ITServer/ReviewInsight/SentimentApi/Data/OnnxSentiment",
+  "labels": {
+    "0": "LABEL_0",
+    "1": "LABEL_1",
+    "2": "LABEL_2"
+  },
+  "inputNames": [
+    "input_ids",
+    "attention_mask",
+    "token_type_ids"
+  ],
+  "maxSequenceLength": 128
+}

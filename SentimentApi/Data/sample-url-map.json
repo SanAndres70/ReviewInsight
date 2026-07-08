@@ -1,0 +1,28 @@
+[
+  {
+    "url": "https://example.com/product-1",
+    "productName": "Ноутбук ABC",
+    "reviews": [
+      {
+        "text": "Очень быстрый и удобный ноутбук",
+        "rating": 5,
+        "source": "mock"
+      },
+      {
+        "text": "Батарея быстро садится",
+        "rating": 2,
+        "source": "mock"
+      },
+      {
+        "text": "Экран хороший, но иногда тормозит",
+        "rating": 3,
+        "source": "mock"
+      },
+      {
+        "text": "Понравился дизайн и качество сборки",
+        "rating": 5,
+        "source": "mock"
+      }
+    ]
+  }
+]
