@@ -10,6 +10,7 @@ public interface IProductAnalysisPersistence
         DateTime minUpdatedAtUtc);
     Task SaveCachedReportAsync(string normalizedUrl, string cacheKeyVersion, ProductAnalysisReport report);
     Task AddHistoryEntryAsync(Guid userId, string normalizedUrl, ProductAnalysisReport report);
+    Task<ProductAnalysisReport?> GetLatestHistoryReportByNormalizedUrlAsync(Guid userId, string normalizedUrl);
     Task<ProductAnalysisHistoryPage> GetHistoryAsync(
         Guid userId,
         string? productNameQuery,

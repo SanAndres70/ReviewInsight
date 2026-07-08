@@ -102,6 +102,27 @@ app.MapGet(
 
 await app.Services.InitializeInfrastructureAsync();
 
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ReviewInsight.Startup");
+    var clientUiOptions = app.Services
+        .GetRequiredService<Microsoft.Extensions.Options.IOptions<ClientUiOptions>>()
+        .Value;
+    var apiUrl = app.Urls.FirstOrDefault() ?? "http://localhost:5211";
+    var swaggerUrl = app.Environment.IsDevelopment()
+        ? $"{apiUrl.TrimEnd('/')}/swagger"
+        : "Swagger is enabled only in Development";
+    var frontendUrl = string.IsNullOrWhiteSpace(clientUiOptions.FrontendUrl)
+        ? "http://localhost:5173"
+        : clientUiOptions.FrontendUrl;
+
+    logger.LogInformation(
+        "ReviewInsight endpoints: API {ApiUrl}; Swagger {SwaggerUrl}; Frontend {FrontendUrl}",
+        apiUrl,
+        swaggerUrl,
+        frontendUrl);
+});
+
 app.Run();
 
 public partial class Program;

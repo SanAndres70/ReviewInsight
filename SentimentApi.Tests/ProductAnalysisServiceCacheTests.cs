@@ -443,6 +443,55 @@ public sealed class ProductAnalysisServiceCacheTests
     }
 
     [Fact]
+    public async Task AnalyzeByUrlAsync_ReturnsUserHistoryReport_OnRepeatedUserUrl()
+    {
+        var reviewSource = new CountingReviewSourceService();
+        var sentimentService = new CountingReviewSentimentService();
+        var aspectService = new StubAspectExtractionService();
+        var summaryService = new CountingSummaryGenerationService();
+        var persistence = new InMemoryProductAnalysisPersistence();
+
+        using var memoryCache = new MemoryCache(new MemoryCacheOptions());
+
+        var service = new ProductAnalysisService(
+            reviewSource,
+            sentimentService,
+            aspectService,
+            summaryService,
+            new ProductUrlNormalizerService(),
+            persistence,
+            memoryCache,
+            Microsoft.Extensions.Options.Options.Create(new AnalysisCacheOptions
+            {
+                Enabled = true,
+                AbsoluteExpirationMinutes = 30,
+                CacheKeyVersion = "v1"
+            }));
+
+        var userId = Guid.NewGuid();
+        var url = "https://www.mvideo.ru/products/test-product-123456";
+
+        var first = await service.AnalyzeByUrlAsync(new ProductAnalysisRequest
+        {
+            Url = url,
+            UserId = userId
+        });
+
+        var second = await service.AnalyzeByUrlAsync(new ProductAnalysisRequest
+        {
+            Url = "https://www.mvideo.ru/products/test-product-123456/reviews?utm_source=test",
+            UserId = userId
+        });
+
+        Assert.Equal("Miss", first.CacheStatus);
+        Assert.Equal("History", second.CacheStatus);
+        Assert.Equal(1, reviewSource.CallCount);
+        Assert.Equal(1, sentimentService.CallCount);
+        Assert.Equal(1, summaryService.CallCount);
+        Assert.Equal(1, persistence.HistoryEntryCount);
+    }
+
+    [Fact]
     public async Task AnalyzeByUrlAsync_DeduplicatesEquivalentHistoryEntries()
     {
         var reviewSource = new CountingReviewSourceService();
@@ -598,6 +647,18 @@ public sealed class ProductAnalysisServiceCacheTests
 
             _history.Add((userId, normalizedUrl, historyReport));
             return Task.CompletedTask;
+        }
+
+        public Task<ProductAnalysisReport?> GetLatestHistoryReportByNormalizedUrlAsync(
+            Guid userId,
+            string normalizedUrl)
+        {
+            var match = _history
+                .LastOrDefault(item =>
+                    item.UserId == userId
+                    && string.Equals(item.NormalizedUrl, normalizedUrl, StringComparison.Ordinal));
+
+            return Task.FromResult(match.Report is null ? null : Clone(match.Report));
         }
 
         public Task<ProductAnalysisHistoryPage> GetHistoryAsync(

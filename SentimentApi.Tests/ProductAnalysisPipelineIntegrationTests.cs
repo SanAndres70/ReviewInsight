@@ -207,7 +207,7 @@ public sealed class ProductAnalysisPipelineIntegrationTests
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
         var secondPayload = await secondResponse.Content.ReadFromJsonAsync<ProductAnalysisResult>(JsonOptions);
         Assert.NotNull(secondPayload);
-        Assert.Equal("Hit", secondPayload.CacheStatus);
+        Assert.Equal("History", secondPayload.CacheStatus);
         Assert.Equal(1, reviewSource.CallCount);
         Assert.Equal(1, sentimentService.CallCount);
         Assert.Equal(1, summaryService.CallCount);
@@ -923,6 +923,18 @@ public sealed class ProductAnalysisPipelineIntegrationTests
             _history.Add((entry, Clone(report)));
 
             return Task.CompletedTask;
+        }
+
+        public Task<ProductAnalysisReport?> GetLatestHistoryReportByNormalizedUrlAsync(
+            Guid userId,
+            string normalizedUrl)
+        {
+            var match = _history
+                .LastOrDefault(item =>
+                    item.Entry.UserId == userId
+                    && string.Equals(item.Entry.NormalizedUrl, normalizedUrl, StringComparison.Ordinal));
+
+            return Task.FromResult(match.Entry is null ? null : Clone(match.Report));
         }
 
         public Task<ProductAnalysisHistoryPage> GetHistoryAsync(

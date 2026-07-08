@@ -120,6 +120,23 @@ public sealed class ProductAnalysisPersistenceRepository : IProductAnalysisPersi
         await _dbContext.SaveChangesAsync();
     }
 
+    public async Task<ProductAnalysisReport?> GetLatestHistoryReportByNormalizedUrlAsync(
+        Guid userId,
+        string normalizedUrl)
+    {
+        var reportJson = await _dbContext.ProductAnalysisHistory
+            .AsNoTracking()
+            .Where(item => item.UserId == userId && item.NormalizedUrl == normalizedUrl)
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Select(item => item.ReportJson)
+            .FirstOrDefaultAsync();
+
+        return reportJson is null
+            ? null
+            : JsonSerializer.Deserialize<ProductAnalysisReport>(reportJson, JsonOptions);
+    }
+
     public async Task<ProductAnalysisHistoryPage> GetHistoryAsync(
         Guid userId,
         string? productNameQuery,

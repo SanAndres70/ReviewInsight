@@ -1,310 +1,87 @@
-# ReviewInsight Frontend
-
-## Цель работы
-Цель работы — разработать frontend-приложение на React / TypeScript / Vite для сервиса ReviewInsight, которое позволяет пользователю авторизоваться, отправить ссылку на товар, получить структурированный анализ отзывов и работать с историей прошлых анализов.
-
-Frontend является отдельным SPA-проектом внутри текущего репозитория и взаимодействует с backend только через HTTP API. Код backend-проектов, DTO-сборки и серверные классы во frontend не импортируются.
-
-Проект объединяет:
-- публичный стартовый экран;
-- регистрацию и вход пользователя;
-- хранение JWT-сессии на стороне клиента;
-- запуск анализа товара по URL;
-- отображение summary, оценки, аспектов, отзывов и наличия в магазинах;
-- список истории анализов текущего пользователя;
-- детальную карточку сохраненного отчета;
-- повторный запуск анализа из истории;
-- удаление одной записи или очистку истории.
-
-Главная идея frontend-части — дать пользователю полноценный интерфейс для уже существующего backend API, а не отдельную демо-страницу или статический mock.
-
-## Технологии
-- React 19
-- TypeScript
-- Vite
-- React Router
-- TanStack Query
-- ESLint
-- CSS без отдельного UI framework
-
-## Структура frontend
-
-```text
-ReviewInsight.Frontend
-├── package.json
-├── vite.config.ts
-├── eslint.config.js
-├── index.html
-├── public
-│   ├── favicon.svg
-│   └── icons.svg
-└── src
-    ├── App.tsx
-    ├── main.tsx
-    ├── app
-    │   ├── providers
-    │   └── router
-    ├── features
-    │   ├── analyze
-    │   ├── auth
-    │   └── history
-    ├── pages
-    │   ├── analyze
-    │   ├── auth
-    │   └── history
-    └── shared
-        ├── api
-        ├── config
-        ├── lib
-        ├── styles
-        ├── types
-        └── ui
-```
-
-## Краткое описание функций
-
-`main.tsx`
-Точка входа frontend-приложения. Подключает React, общий CSS и корневой компонент `App`.
-
-`App.tsx`
-Подключает общие providers приложения и маршрутизацию.
-
-`AppProviders`
-Оборачивает приложение в `QueryClientProvider`, `BrowserRouter` и `AuthProvider`. Здесь задается общий клиент TanStack Query для серверного состояния.
-
-`AppRouter`
-Описывает маршруты SPA:
-- `/welcome` — публичный стартовый экран;
-- `/login` — вход;
-- `/register` — регистрация;
-- `/analyze` — запуск анализа товара;
-- `/history` — список истории;
-- `/history/:historyEntryId` — детальный сохраненный отчет;
-- `/stores-map` — экран списка магазинов.
-
-Также содержит `ProtectedLayout`, который закрывает рабочие экраны от неавторизованных пользователей, и `PublicOnlyRoute`, который перенаправляет авторизованного пользователя с login/register на `/analyze`.
-
-`AuthProvider`
-Хранит состояние текущей сессии: JWT access token, профиль пользователя, признак завершенной проверки авторизации. При старте читает токен из storage и проверяет пользователя через `GET /api/auth/me`.
-
-`useAuth`
-Hook для доступа к auth-состоянию из страниц и компонентов.
-
-`LandingPage`
-Публичный экран `/welcome`. Показывает стартовое позиционирование ReviewInsight и ведет пользователя к входу или регистрации.
-
-`LoginPage`
-Форма входа. Отправляет `POST /api/auth/login`, сохраняет JWT и переводит пользователя в рабочую часть приложения.
-
-`RegisterPage`
-Форма регистрации. Отправляет `POST /api/auth/register`, сохраняет JWT и переводит пользователя в рабочую часть приложения.
-
-`AppShell`
-Общий layout авторизованной части: боковая навигация, пункты `Анализ` и `История`, данные текущего пользователя и кнопка выхода.
+# Отчет по лабораторной работе №5 Попов Андрей
 
-`AnalyzePage`
-Главный рабочий экран. Получает client config, принимает ссылку на товар, запускает `POST /api/product/analyze-by-url`, показывает loading/error/empty состояния и передает результат в `AnalysisReport`.
+## Тема: Разработка пользовательского интерфейса web-приложения и его интеграция с серверной частью для сервиса анализа отзывов ReviewInsight
 
-`AnalysisReport`
-Отрисовывает полный отчет анализа:
-- товар, URL и изображение;
-- оценку настроения;
-- количество найденных и обработанных отзывов;
-- summary;
-- статус результата: новый анализ, кэш, история или повторный анализ;
-- плюсы, минусы и спорные темы;
-- детальный разбор по аспектам;
-- отзывы в выборке;
-- наличие в магазинах.
+### 1. Разработана клиентская часть SPA-приложения.
 
-Компонент не показывает пустые секции, если backend не вернул для них данные.
+- [Исходный код фронтенда](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/tree/feature/frontend/ReviewInsight.Frontend?ref_type=heads)
 
-`StoreMapPage`
-Отдельный экран доступных магазинов для выбранного товара. Если ключ Yandex Maps не задан, экран показывает список магазинов без пустой панели карты.
+Frontend реализован как отдельный React / TypeScript / Vite проект внутри общего репозитория. Приложение работает как SPA и взаимодействует с backend только через HTTP API.
 
-`StoreMap`
-Показывает магазины, ссылки на карты и, при наличии ключа Yandex Maps, может отрисовать карту. Данные магазинов нормализуются для читаемого отображения: `SHOP` превращается в `Самовывоз`, пустые адреса не выводятся.
+### 2. Реализованы основные страницы приложения.
 
-`HistoryListPage`
-Экран истории анализов. Загружает `GET /api/product/history`, поддерживает фильтр по названию товара, сортировку, пагинацию, повторный запуск анализа, удаление одной записи и очистку истории.
+- [Страницы frontend-приложения](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/tree/feature/frontend/ReviewInsight.Frontend/src/pages?ref_type=heads)
 
-`HistoryCard`
-Карточка одной записи истории: название товара, summary, дата, оценка, количество отзывов, магазины и действия.
+Реализованы страницы:
 
-`HistoryDetailPage`
-Детальный экран сохраненного отчета. Загружает `GET /api/product/history/{historyEntryId}`, показывает `AnalysisReport`, позволяет удалить запись или повторно запустить анализ по этой же ссылке.
+- публичный стартовый экран `/welcome`;
+- вход пользователя `/login`;
+- регистрация пользователя `/register`;
+- анализ товара по ссылке `/analyze`;
+- история анализов `/history`;
+- детальный отчет из истории `/history/:historyEntryId`;
+- экран магазинов `/stores-map`.
 
-`apiClient`
-Типизированная обертка над HTTP endpoints backend. Содержит методы auth, анализа, истории и client config.
+### 3. Реализовано API-взаимодействие с backend.
 
-`requestJson`
-Низкоуровневая функция HTTP-запросов. Добавляет JSON headers, JWT Bearer token при необходимости, парсит JSON и преобразует ошибки API в читаемые сообщения.
+- [API-клиент frontend](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/tree/feature/frontend/ReviewInsight.Frontend/src/shared/api?ref_type=heads)
+- [Типы API-контрактов](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/shared/types/api.ts?ref_type=heads)
 
-`types/api.ts`
-Frontend-типы контрактов backend API: auth DTO, профиль пользователя, результат анализа, история, магазины и client config.
+Frontend интегрирован со следующими endpoint-ами:
 
-`format.ts`
-Форматирование оценки и процентов. Процент нормализуется, чтобы значения вида `1` отображались как `100%`, а не `10000%`.
+- `POST /api/auth/register`;
+- `POST /api/auth/login`;
+- `GET /api/auth/me`;
+- `GET /api/client-config`;
+- `POST /api/product/analyze-by-url`;
+- `GET /api/product/history`;
+- `GET /api/product/history/{historyEntryId}`;
+- `DELETE /api/product/history/{historyEntryId}`;
+- `DELETE /api/product/history`;
+- `POST /api/product/history/{historyEntryId}/reanalyze`.
 
-`stores.ts`
-Форматирование данных магазинов: название магазина, тип доступности, дата самовывоза.
+### 4. Реализована авторизация пользователя.
 
-`global.css`
-Общие стили приложения: layout, auth-экраны, форма анализа, карточки отчета, история, магазины, адаптация под мобильные экраны.
+- [Auth context](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/tree/feature/frontend/ReviewInsight.Frontend/src/features/auth?ref_type=heads)
+- [Protected routing](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/app/router/AppRouter.tsx?ref_type=heads)
 
-## Используемые backend endpoints
+После входа или регистрации frontend сохраняет JWT access token, проверяет текущего пользователя через `GET /api/auth/me` и закрывает рабочие страницы от неавторизованного доступа.
 
-### Client config
+### 5. Реализован сценарий анализа товара по ссылке.
 
-`GET /api/client-config`
-Возвращает настройки UI, включая наличие ключа Yandex Maps и лимит магазинов на карте.
+- [AnalyzePage.tsx](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/pages/analyze/AnalyzePage.tsx?ref_type=heads)
+- [AnalysisReport.tsx](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/features/analyze/AnalysisReport.tsx?ref_type=heads)
 
-### Auth
+Пользователь может вставить ссылку на товар, запустить анализ и получить структурированный отчет: общую оценку, краткое summary, плюсы, минусы, спорные аспекты, обработанные отзывы, данные о наличии в магазинах.
 
-`POST /api/auth/register`
-Регистрация пользователя.
+### 6. Реализована история анализов.
 
-```json
-{
-  "email": "user@example.com",
-  "password": "password123",
-  "displayName": "User"
-}
-```
+- [HistoryListPage.tsx](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/pages/history/HistoryListPage.tsx?ref_type=heads)
+- [HistoryDetailPage.tsx](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/pages/history/HistoryDetailPage.tsx?ref_type=heads)
+- [HistoryCard.tsx](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/features/history/HistoryCard.tsx?ref_type=heads)
 
-`POST /api/auth/login`
-Вход пользователя.
+История поддерживает просмотр списка отчетов, фильтрацию по названию товара, сортировку, пагинацию, просмотр детального отчета, повторный анализ, удаление одной записи и очистку истории.
 
-```json
-{
-  "email": "user@example.com",
-  "password": "password123"
-}
-```
+### 7. Реализованы переиспользуемые UI-компоненты.
 
-`GET /api/auth/me`
-Получение текущего пользователя по JWT.
+- [UI-компоненты](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/tree/feature/frontend/ReviewInsight.Frontend/src/shared/ui?ref_type=heads)
 
-### Product analysis
+Вынесены общие элементы интерфейса: layout авторизованной части, заголовок страницы, экран загрузки, панель ошибки и пустое состояние.
 
-`POST /api/product/analyze-by-url`
-Запуск анализа товара по ссылке.
+### 8. Реализован адаптивный дизайн.
 
-```json
-{
-  "url": "https://www.mvideo.ru/products/example/reviews",
-  "forceRefresh": false
-}
-```
+- [global.css](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/shared/styles/global.css?ref_type=heads)
 
-Frontend отправляет этот запрос только с Bearer token.
+Интерфейс адаптирован под desktop и мобильные экраны. Для приложения реализованы отдельные состояния загрузки, ошибок, пустой истории, отсутствия отзывов, timeout backend, недоступности внешнего источника и отсутствия Yandex Maps API key.
 
-### History
+### 9. Настроена интеграция с backend через Vite proxy и конфигурацию клиента.
 
-`GET /api/product/history`
-Получение страницы истории. Поддерживаются параметры:
-- `productName`;
-- `sortBy`;
-- `descending`;
-- `skip`;
-- `take`.
+- [Program.cs](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/SentimentApi/Program.cs?ref_type=heads)
+- [vite.config.ts](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/vite.config.ts?ref_type=heads)
+- [Конфигурация frontend](https://git.iu7.bmstu.ru/pap24s096/techinsight_server/-/blob/feature/frontend/ReviewInsight.Frontend/src/shared/config/env.ts?ref_type=heads)
 
-`GET /api/product/history/{historyEntryId}`
-Получение полного сохраненного отчета.
+Backend предоставляет `GET /api/client-config`, через который frontend получает настройки клиентской части. Для локального запуска frontend использует Vite proxy для запросов `/api`, а также поддерживает настройку base URL через переменную окружения.
 
-`DELETE /api/product/history/{historyEntryId}`
-Удаление одной записи истории.
+### 10. Видео-демонстрация работоспособности приложения.
 
-`DELETE /api/product/history`
-Очистка истории полностью или по фильтру `productName`.
-
-`POST /api/product/history/{historyEntryId}/reanalyze`
-Повторный анализ товара из истории.
-
-## Состояния интерфейса
-
-Frontend обрабатывает:
-- неавторизованного пользователя;
-- загрузку проверки сессии;
-- загрузку анализа;
-- пустую историю;
-- отсутствие отчета;
-- ошибки регистрации и входа;
-- ошибки валидации URL;
-- отсутствие отзывов;
-- недоступность внешнего источника;
-- timeout backend;
-- повторный результат из истории;
-- кэшированный результат;
-- отсутствие магазинов;
-- отсутствие Yandex Maps API key.
-
-## Инструкция запуска frontend
-
-1. Установить зависимости.
-
-```bash
-cd ReviewInsight.Frontend
-npm install
-```
-
-2. Запустить backend.
-
-Надежный локальный запуск backend:
-
-```bash
-dotnet build ReviewInsight.sln /p:UseAppHost=false
-cd SentimentApi
-ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://localhost:5211 dotnet bin/Debug/net8.0/SentimentApi.dll
-```
-
-3. Запустить frontend.
-
-```bash
-cd ReviewInsight.Frontend
-npm run dev:local
-```
-
-Локальный адрес frontend:
-
-```text
-http://127.0.0.1:5173/
-```
-
-4. Открыть приложение.
-
-Если пользователь не авторизован, `/` перенаправит на `/welcome`.
-После входа `/` перенаправит на `/analyze`.
-
-## Проверка качества
-
-Сборка frontend:
-
-```bash
-cd ReviewInsight.Frontend
-npm run build
-```
-
-Линтер:
-
-```bash
-cd ReviewInsight.Frontend
-npm run lint
-```
-
-Ожидаемый результат:
-- TypeScript компилируется без ошибок;
-- Vite собирает production bundle;
-- ESLint не возвращает ошибок.
-
-## Важные ограничения
-
-- Frontend не содержит backend-логики анализа.
-- Frontend не импортирует C# DTO или backend assemblies.
-- Все данные приходят через HTTP API.
-- История и повторный анализ требуют JWT.
-- М.Видео является основным рабочим источником данных на стороне backend.
-- Если backend не запущен, auth, анализ, история и магазины работать не будут.
-- Если backend вернул пустые секции отчета, frontend не показывает пустые панели.
-- Если повторная ссылка уже есть в истории пользователя, backend может вернуть `cacheStatus = History`, а frontend показывает это как `Взято из истории`.
-
+- [Ссылка на видео](https://disk.yandex.ru/d/3sJJHfYKEHGknQ)

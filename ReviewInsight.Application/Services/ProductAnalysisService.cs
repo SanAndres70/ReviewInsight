@@ -45,6 +45,16 @@ public class ProductAnalysisService : IProductAnalysisService
 
         var normalizedUrl = _productUrlNormalizer.Normalize(request.Url);
         var cacheKey = BuildCacheKey(normalizedUrl, _cacheOptions.CacheKeyVersion);
+        if (!request.ForceRefresh && request.UserId is { } userId && userId != Guid.Empty)
+        {
+            var historyReport = await _productAnalysisPersistence.GetLatestHistoryReportByNormalizedUrlAsync(
+                userId,
+                normalizedUrl);
+
+            if (historyReport is not null)
+                return CloneReport(historyReport, "History");
+        }
+
         if (_cacheOptions.Enabled
             && !request.ForceRefresh
             && _memoryCache.TryGetValue(cacheKey, out ProductAnalysisReport? cachedReport))

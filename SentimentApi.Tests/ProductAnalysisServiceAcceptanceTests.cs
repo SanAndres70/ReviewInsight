@@ -300,6 +300,13 @@ public sealed class ProductAnalysisServiceAcceptanceTests
             return Task.CompletedTask;
         }
 
+        public Task<ProductAnalysisReport?> GetLatestHistoryReportByNormalizedUrlAsync(
+            Guid userId,
+            string normalizedUrl)
+        {
+            return Task.FromResult<ProductAnalysisReport?>(null);
+        }
+
         public Task<ProductAnalysisHistoryPage> GetHistoryAsync(
             Guid userId,
             string? productNameQuery,
